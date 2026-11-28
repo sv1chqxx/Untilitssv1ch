@@ -89,10 +89,33 @@ public final class Aim {
         if (kaTarget == null) return;
         float need = d.kaMode == 2 ? 0.9f : 0.95f;
         if (mc.player.getAttackCooldownProgress(0.5f) < need) return;
-        int n = d.kaMulti ? Math.min(list.size(), 4) : 1;
-        for (int i = 0; i < n; i++) mc.interactionManager.attackEntity(mc.player, list.get(i));
-        mc.player.swingHand(Hand.MAIN_HAND);
+        boolean hit = false;
+        for (LivingEntity e : list) {
+            if (shielded(e) || !aimed(mc, e, d.kaRange + 0.5)) continue;
+            mc.interactionManager.attackEntity(mc.player, e);
+            hit = true;
+            if (!d.kaMulti) break;
+        }
+        if (hit) mc.player.swingHand(Hand.MAIN_HAND);
     }
+
+    /** Ближайшая к текущему прицелу точка хитбокса: ассист помогает попасть в ту часть тела, куда игрок уже целится. */
+    private static Vec3d aimPoint(MinecraftClient mc, LivingEntity e) {
+        net.minecraft.util.math.Box b = e.getBoundingBox();
+        Vec3d eye = mc.player.getEyePos(), look = mc.player.getRotationVector();
+        Vec3d ctr = b.getCenter();
+        double t = Math.max(0, ctr.subtract(eye).dotProduct(look));
+        Vec3d q = eye.add(look.multiply(t));
+        double mx = b.getLengthX() * 0.1, my = b.getLengthY() * 0.08, mz = b.getLengthZ() * 0.1;
+        return new Vec3d(MathHelper.clamp(q.x, b.minX + mx, b.maxX - mx), MathHelper.clamp(q.y, b.minY + my, b.maxY - my), MathHelper.clamp(q.z, b.minZ + mz, b.maxZ - mz));
+    }
+
+    private static boolean aimed(MinecraftClient mc, LivingEntity e, double range) {
+        Vec3d eye = mc.player.getEyePos();
+        return e.getBoundingBox().expand(0.02).raycast(eye, eye.add(mc.player.getRotationVector().multiply(range))).isPresent();
+    }
+
+    private static boolean shielded(LivingEntity e) { return Cfg.D.skipShield && e.isBlocking(); }
 
     private static double fovTo(MinecraftClient mc, Vec3d p) {
         float[] a = angles(mc.player.getEyePos(), p);
@@ -110,17 +133,17 @@ public final class Aim {
         if (mc.player == null) { haveLast = false; return; }
         Cfg.Data d = Cfg.D;
         if (d.kaOn && d.kaRotate && kaTarget != null && mc.currentScreen == null && !Freecam.active) {
-            float[] ka = angles(mc.player.getEyePos(), kaTarget.getBoundingBox().getCenter());
+            float[] ka = angles(mc.player.getEyePos(), aimPoint(mc, kaTarget));
             float yd = MathHelper.wrapDegrees(ka[0] - mc.player.getYaw()), pd = ka[1] - mc.player.getPitch();
-            float lim = d.kaMode == 1 ? 18f : 9f;
-            mc.player.setYaw(mc.player.getYaw() + MathHelper.clamp(yd * 0.3f, -lim, lim));
-            mc.player.setPitch(MathHelper.clamp(mc.player.getPitch() + MathHelper.clamp(pd * 0.3f, -lim, lim), -90f, 90f));
+            float lim = d.kaRotate ? (d.kaMode == 1 ? 18f : 9f) : 180f, k = d.kaRotate ? 0.3f : 1f;
+            mc.player.setYaw(mc.player.getYaw() + MathHelper.clamp(yd * k, -lim, lim));
+            mc.player.setPitch(MathHelper.clamp(mc.player.getPitch() + MathHelper.clamp(pd * k, -lim, lim), -90f, 90f));
         }
         float yaw = mc.player.getYaw(), pitch = mc.player.getPitch();
         if (d.aimOn && target != null && haveLast && mc.currentScreen == null && !Freecam.active) {
             float dy = MathHelper.wrapDegrees(yaw - lastYaw), dp = pitch - lastPitch;
             if (Math.abs(dy) > 0.02f || Math.abs(dp) > 0.02f) {
-                float[] a = angles(mc.player.getEyePos(), target.getBoundingBox().getCenter());
+                float[] a = angles(mc.player.getEyePos(), aimPoint(mc, target));
                 float yd = MathHelper.wrapDegrees(a[0] - yaw), pd = a[1] - pitch;
                 if (Math.hypot(yd, pd) <= d.aimFov) {
                     float k = d.aimStrength / 100f;
@@ -145,7 +168,7 @@ public final class Aim {
         Cfg.Data d = Cfg.D;
         if (!(mc.crosshairTarget instanceof EntityHitResult hit) || hit.getType() != HitResult.Type.ENTITY) { wait = -1; return; }
         Entity e = hit.getEntity();
-        if (!(e instanceof LivingEntity le) || !ok(mc, le, d.trigPlayers, d.trigMobs)) { wait = -1; return; }
+        if (!(e instanceof LivingEntity le) || !ok(mc, le, d.trigPlayers, d.trigMobs) || shielded(le)) { wait = -1; return; }
         if (mc.player.squaredDistanceTo(e) > (double) d.trigDist * d.trigDist) { wait = -1; return; }
         if (d.trigCrit && !(mc.player.fallDistance > 0 && !mc.player.isOnGround() && !mc.player.isClimbing() && !mc.player.isTouchingWater())) return;
         if (mc.player.getAttackCooldownProgress(0.5f) < (d.trigRand ? need : 0.92f)) return;

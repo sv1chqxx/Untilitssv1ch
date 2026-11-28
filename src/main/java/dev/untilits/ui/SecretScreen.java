@@ -133,6 +133,7 @@ public final class SecretScreen extends UiScreen {
                 items.add(new Slider("FOV", 30, 360, 30, "°", () -> d.kaFov, v -> d.kaFov = v));
                 items.add(new Toggle("Бить через стены и сущности", () -> d.kaWalls, v -> d.kaWalls = v));
                 items.add(new Toggle("Несколько целей за раз", () -> d.kaMulti, v -> d.kaMulti = v));
+                items.add(new Toggle("Не бить блокирующих щитом", () -> d.skipShield, v -> d.skipShield = v));
                 items.add(new Toggle("Плавный поворот камеры", () -> d.kaRotate, v -> d.kaRotate = v));
                 items.add(new Cycle("Приоритет", () -> Aim.KA_PRIO[d.kaPrio], () -> d.kaPrio = (d.kaPrio + 1) % Aim.KA_PRIO.length));
                 items.add(new Toggle("Игроки", () -> d.kaPlayers, v -> d.kaPlayers = v));

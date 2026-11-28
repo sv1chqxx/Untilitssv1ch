@@ -74,8 +74,9 @@ public final class Aim {
         Cfg.Data d = Cfg.D;
         double rsq = (double) d.kaRange * d.kaRange;
         java.util.List<LivingEntity> list = new java.util.ArrayList<>();
-        for (LivingEntity e : mc.world.getEntitiesByClass(LivingEntity.class, mc.player.getBoundingBox().expand(d.kaRange), x -> kaValid(mc, x))) {
-            if (mc.player.squaredDistanceTo(e) > rsq) continue;
+        Vec3d eyeP = mc.player.getEyePos();
+        for (LivingEntity e : mc.world.getEntitiesByClass(LivingEntity.class, mc.player.getBoundingBox().expand(d.kaRange + 1.0), x -> kaValid(mc, x))) {
+            if (boxDistSq(eyeP, e.getBoundingBox()) > rsq) continue;
             if (!d.kaWalls && !mc.player.canSee(e)) continue;
             if (d.kaFov < 360 && fovTo(mc, e.getBoundingBox().getCenter()) > d.kaFov / 2.0) continue;
             list.add(e);
@@ -115,6 +116,11 @@ public final class Aim {
         return e.getBoundingBox().expand(0.02).raycast(eye, eye.add(mc.player.getRotationVector().multiply(range))).isPresent();
     }
 
+    private static double boxDistSq(Vec3d p, net.minecraft.util.math.Box b) {
+        double dx = Math.max(Math.max(b.minX - p.x, 0), p.x - b.maxX), dy = Math.max(Math.max(b.minY - p.y, 0), p.y - b.maxY), dz = Math.max(Math.max(b.minZ - p.z, 0), p.z - b.maxZ);
+        return dx * dx + dy * dy + dz * dz;
+    }
+
     private static boolean shielded(LivingEntity e) { return Cfg.D.skipShield && e.isBlocking(); }
 
     private static double fovTo(MinecraftClient mc, Vec3d p) {
@@ -133,7 +139,7 @@ public final class Aim {
         if (mc.player == null) { haveLast = false; return; }
         Cfg.Data d = Cfg.D;
         if (d.kaOn && d.kaRotate && kaTarget != null && mc.currentScreen == null && !Freecam.active) {
-            float[] ka = angles(mc.player.getEyePos(), aimPoint(mc, kaTarget));
+            float[] ka = angles(mc.player.getEyePos(), aimPoint(mc, kaTarget).lerp(kaTarget.getBoundingBox().getCenter(), 0.5));
             float yd = MathHelper.wrapDegrees(ka[0] - mc.player.getYaw()), pd = ka[1] - mc.player.getPitch();
             float lim = d.kaRotate ? (d.kaMode == 1 ? 18f : 9f) : 180f, k = d.kaRotate ? 0.3f : 1f;
             mc.player.setYaw(mc.player.getYaw() + MathHelper.clamp(yd * k, -lim, lim));

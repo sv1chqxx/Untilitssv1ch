@@ -1,125 +1,228 @@
 <Window x:Class="UntilitsLauncher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Untilits Launcher" Width="980" Height="620" WindowStartupLocation="CenterScreen"
-        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="CanMinimize"
-        FontFamily="Segoe UI">
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="elitays" Width="1180" Height="720" WindowStartupLocation="CenterScreen"
+        WindowStyle="None" ResizeMode="CanMinimize" Background="#050507"
+        FontFamily="Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType">
+  <WindowChrome.WindowChrome>
+    <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
   <Window.Resources>
-    <SolidColorBrush x:Key="Fg" Color="#F2F0FF"/>
-    <SolidColorBrush x:Key="Dim" Color="#A9A4C9"/>
-    <SolidColorBrush x:Key="Glass" Color="#26FFFFFF"/>
-    <SolidColorBrush x:Key="Accent" Color="#8B6BFF"/>
+    <SolidColorBrush x:Key="Fg" Color="#F4F4F6"/>
+    <SolidColorBrush x:Key="Dim" Color="#8C8C96"/>
+    <SolidColorBrush x:Key="Line" Color="#26FFFFFF"/>
+    <SolidColorBrush x:Key="Card" Color="#12FFFFFF"/>
     <Style x:Key="Nav" TargetType="Button">
-      <Setter Property="Foreground" Value="{StaticResource Dim}"/>
-      <Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="4,0"/>
+      <Setter Property="Foreground" Value="{StaticResource Dim}"/><Setter Property="FontSize" Value="15"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,2"/><Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-        <Border x:Name="b" CornerRadius="10" Padding="16,8" Background="Transparent">
-          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#22FFFFFF"/><Setter Property="Foreground" Value="White"/></Trigger></ControlTemplate.Triggers>
+        <Border x:Name="b" CornerRadius="12" Padding="18,12" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
+          <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#14FFFFFF"/><Setter Property="Foreground" Value="White"/></Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
-    <Style x:Key="Icon" TargetType="Button" BasedOn="{StaticResource Nav}">
-      <Setter Property="Margin" Value="2,0"/>
+    <Style x:Key="Ghost" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource Fg}"/><Setter Property="FontSize" Value="14"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" CornerRadius="12" Padding="14,9" Background="#10FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#22FFFFFF"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key="PlayBtn" TargetType="Button">
-      <Setter Property="Foreground" Value="White"/><Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="White"/><Setter Property="FontSize" Value="20"/><Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-        <Border x:Name="b" CornerRadius="16" Height="58">
-          <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#8B6BFF" Offset="0"/><GradientStop Color="#C34BFF" Offset="1"/></LinearGradientBrush></Border.Background>
-          <Border.Effect><DropShadowEffect Color="#8B6BFF" BlurRadius="28" ShadowDepth="0" Opacity="0.55"/></Border.Effect>
+        <Border x:Name="b" CornerRadius="16" Height="76" Background="#0A0A0C" BorderBrush="#CCFFFFFF" BorderThickness="1.5">
           <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.9"/></Trigger>
-          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.45"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#22FFFFFF"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
-    <Style TargetType="CheckBox"><Setter Property="Foreground" Value="{StaticResource Fg}"/><Setter Property="FontSize" Value="14"/><Setter Property="Margin" Value="0,8,0,0"/></Style>
+    <Style TargetType="CheckBox"><Setter Property="Foreground" Value="{StaticResource Fg}"/><Setter Property="FontSize" Value="14"/><Setter Property="Margin" Value="0,10,0,0"/></Style>
     <Style TargetType="TextBox">
-      <Setter Property="Background" Value="#33FFFFFF"/><Setter Property="Foreground" Value="White"/><Setter Property="CaretBrush" Value="White"/>
-      <Setter Property="BorderBrush" Value="#44FFFFFF"/><Setter Property="Padding" Value="8,6"/><Setter Property="FontSize" Value="14"/>
+      <Setter Property="Background" Value="#14FFFFFF"/><Setter Property="Foreground" Value="White"/><Setter Property="CaretBrush" Value="White"/>
+      <Setter Property="BorderBrush" Value="#33FFFFFF"/><Setter Property="Padding" Value="10,8"/><Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource Card}"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="18"/>
     </Style>
   </Window.Resources>
 
-  <Border CornerRadius="22" BorderBrush="#33FFFFFF" BorderThickness="1" ClipToBounds="True">
-    <Border.Background>
-      <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#0E0B22" Offset="0"/><GradientStop Color="#1B1240" Offset="0.55"/><GradientStop Color="#2A1456" Offset="1"/>
-      </LinearGradientBrush>
-    </Border.Background>
+  <Grid>
+    <Grid.Background>
+      <RadialGradientBrush Center="0.62,0.12" RadiusX="0.9" RadiusY="0.9" GradientOrigin="0.62,0.12">
+        <GradientStop Color="#1A1A22" Offset="0"/><GradientStop Color="#08080B" Offset="0.55"/><GradientStop Color="#030304" Offset="1"/>
+      </RadialGradientBrush>
+    </Grid.Background>
+    <Canvas x:Name="Stars" IsHitTestVisible="False"/>
     <Grid>
-      <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="60"/></Grid.RowDefinitions>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
-      <!-- верхняя панель -->
-      <Grid Grid.Row="0" Background="#14FFFFFF" MouseLeftButtonDown="TitleBar_Down">
-        <StackPanel Orientation="Horizontal" Margin="22,0,0,0" VerticalAlignment="Center">
-          <TextBlock Text="UNTILITS" Foreground="White" FontSize="20" FontWeight="Black" VerticalAlignment="Center"/>
-          <TextBlock Text=" LAUNCHER" Foreground="{StaticResource Accent}" FontSize="20" FontWeight="Black" VerticalAlignment="Center" Margin="0,0,26,0"/>
-          <Button x:Name="NavHome" Content="Главная" Style="{StaticResource Nav}" Click="Nav_Click" Tag="home"/>
-          <Button x:Name="NavVer" Content="Версии" Style="{StaticResource Nav}" Click="Nav_Click" Tag="ver"/>
-          <Button x:Name="NavSet" Content="Настройки" Style="{StaticResource Nav}" Click="Nav_Click" Tag="set"/>
+      <!-- сайдбар -->
+      <Border Grid.RowSpan="2" Background="#0C0C0F" BorderBrush="#1FFFFFFF" BorderThickness="0,0,1,0" MouseLeftButtonDown="TitleBar_Down"/>
+      <Grid Grid.Row="0" Margin="16,0" >
+        <Grid.RowDefinitions><RowDefinition Height="130"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <TextBlock Text="elitays" Foreground="White" FontFamily="Palatino Linotype, Georgia" FontStyle="Italic" FontSize="46" HorizontalAlignment="Center" VerticalAlignment="Center" MouseLeftButtonDown="TitleBar_Down">
+          <TextBlock.Effect><DropShadowEffect Color="White" BlurRadius="14" ShadowDepth="0" Opacity="0.45"/></TextBlock.Effect>
+        </TextBlock>
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+          <Button x:Name="NavHome" Content="⌂   Главная" Style="{StaticResource Nav}" Click="Nav_Click" Tag="home"/>
+          <Button x:Name="NavVer" Content="◇   Версии" Style="{StaticResource Nav}" Click="Nav_Click" Tag="ver"/>
+          <Button x:Name="NavMods" Content="✦   Моды" Style="{StaticResource Nav}" Click="Nav_Click" Tag="mods"/>
+          <Button x:Name="NavSet" Content="⚙   Настройки" Style="{StaticResource Nav}" Click="Nav_Click" Tag="set"/>
+          <Button x:Name="NavAbout" Content="ⓘ   О лаунчере" Style="{StaticResource Nav}" Click="Nav_Click" Tag="about"/>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,14,0" VerticalAlignment="Center">
-          <Border Background="#26FFFFFF" CornerRadius="14" Padding="10,4" Margin="0,0,10,0">
-            <StackPanel Orientation="Horizontal">
-              <Ellipse Width="24" Height="24" Margin="0,0,8,0"><Ellipse.Fill><LinearGradientBrush><GradientStop Color="#8B6BFF" Offset="0"/><GradientStop Color="#C34BFF" Offset="1"/></LinearGradientBrush></Ellipse.Fill></Ellipse>
-              <TextBox x:Name="Nick" Width="130" BorderThickness="0" Background="Transparent" MaxLength="16" LostFocus="Nick_Lost" VerticalContentAlignment="Center"/>
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="12,8" Margin="0,0,0,18" CornerRadius="14">
+          <StackPanel Orientation="Horizontal">
+            <Ellipse Width="38" Height="38" Fill="#33FFFFFF" Margin="0,0,10,0"/>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Ник" Foreground="{StaticResource Dim}" FontSize="11"/>
+              <TextBox x:Name="Nick" Width="130" MaxLength="16" Padding="0" BorderThickness="0" Background="Transparent" FontWeight="SemiBold" FontSize="15"/>
             </StackPanel>
-          </Border>
-          <Button Content="—" Style="{StaticResource Icon}" Click="Min_Click"/>
-          <Button Content="✕" Style="{StaticResource Icon}" Click="Close_Click"/>
-        </StackPanel>
+          </StackPanel>
+        </Border>
       </Grid>
 
+      <!-- кнопки окна -->
+      <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,14,0" Panel.ZIndex="9">
+        <Button Content="—" Style="{StaticResource Nav}" Click="Min_Click" Padding="0"/>
+        <Button Content="✕" Style="{StaticResource Nav}" Click="Close_Click"/>
+      </StackPanel>
+      <Border Grid.Column="1" Height="40" VerticalAlignment="Top" Background="Transparent" MouseLeftButtonDown="TitleBar_Down" Margin="0,0,110,0"/>
+
       <!-- Главная -->
-      <Grid x:Name="PageHome" Grid.Row="1">
-        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <Grid Grid.Row="0">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <StackPanel Grid.Column="1" VerticalAlignment="Center" Width="360">
-            <Image x:Name="Skin" Height="230" Margin="0,0,0,14" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
-            <TextBlock x:Name="SelVer" Text="Minecraft 1.21.11" Foreground="White" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock x:Name="SelSub" Text="Fabric · untilits" Foreground="{StaticResource Dim}" FontSize="12" HorizontalAlignment="Center" Margin="0,2,0,14"/>
-            <Button x:Name="Play" Content="ИГРАТЬ" Style="{StaticResource PlayBtn}" Click="Play_Click"/>
-            <TextBlock x:Name="Status" Text="Готов к запуску" Foreground="{StaticResource Dim}" FontSize="12" HorizontalAlignment="Center" Margin="0,12,0,6"/>
-            <ProgressBar x:Name="Bar" Height="5" Minimum="0" Maximum="100" Background="#22FFFFFF" Foreground="{StaticResource Accent}" BorderThickness="0"/>
-            <Button Content="Журнал" Style="{StaticResource Nav}" Click="LogToggle_Click" HorizontalAlignment="Center" Margin="0,6,0,0" FontSize="12"/>
+      <Grid x:Name="PageHome" Grid.Column="1" Margin="36,28,36,10">
+        <Grid.RowDefinitions><RowDefinition Height="190"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid>
+          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,24,0,0">
+            <TextBlock Text="elitays" Foreground="White" FontFamily="Palatino Linotype, Georgia" FontStyle="Italic" FontSize="92" HorizontalAlignment="Center">
+              <TextBlock.Effect><DropShadowEffect Color="White" BlurRadius="22" ShadowDepth="0" Opacity="0.5"/></TextBlock.Effect>
+            </TextBlock>
+            <TextBlock Text="—   M I N E C R A F T   L A U N C H E R   —" Foreground="{StaticResource Dim}" FontSize="12" HorizontalAlignment="Center"/>
           </StackPanel>
-          <Border x:Name="LogBox" Grid.Column="2" Visibility="Collapsed" Margin="14,20,22,10" Background="#33000000" CornerRadius="14" Padding="8">
-            <TextBox x:Name="Log" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0" FontFamily="Consolas" FontSize="11"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,40,0,0">
+            <Button x:Name="VerBtn" Content="▣  1.21.11  ⌄" Style="{StaticResource Ghost}" Click="VerBtn_Click" Margin="0,0,10,0" MinWidth="130"/>
+            <Border Style="{StaticResource Card}" CornerRadius="12" Padding="16,9"><TextBlock Text="✎  Fabric" Foreground="White" FontSize="14"/></Border>
+            <Popup x:Name="VerPop" PlacementTarget="{Binding ElementName=VerBtn}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+              <Border Background="#E60C0C10" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="12" Padding="6" Margin="0,6,0,0">
+                <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="VerList" MinWidth="130"/></ScrollViewer>
+              </Border>
+            </Popup>
+          </StackPanel>
+        </Grid>
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="26,18" Margin="0,0,0,18">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="✧  Последняя версия" Foreground="White" FontSize="15" Margin="0,0,0,14"/>
+              <StackPanel Orientation="Horizontal">
+                <Border Width="72" Height="72" CornerRadius="6" Margin="0,0,18,0">
+                  <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#5FA23A" Offset="0"/><GradientStop Color="#5FA23A" Offset="0.3"/><GradientStop Color="#6B4A2E" Offset="0.3"/><GradientStop Color="#4A3320" Offset="1"/></LinearGradientBrush></Border.Background>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock x:Name="SelVer" Text="1.21.11" Foreground="White" FontSize="30" FontWeight="SemiBold"/>
+                  <TextBlock x:Name="SelSub" Text="Fabric" Foreground="{StaticResource Dim}" FontSize="15"/>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+            <Button x:Name="Play" Grid.Column="1" Content="▶   Играть" Style="{StaticResource PlayBtn}" Click="Play_Click" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+        <Grid Grid.Row="2">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
+          <Border Style="{StaticResource Card}" Padding="22,16">
+            <StackPanel>
+              <TextBlock Text="📢  Новости" Foreground="White" FontSize="15" Margin="0,0,0,12"/>
+              <Grid Margin="0,0,0,14"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Border Width="110" Height="62" CornerRadius="8" Margin="0,0,16,0"><Border.Background><LinearGradientBrush><GradientStop Color="#2C2C34" Offset="0"/><GradientStop Color="#0E0E12" Offset="1"/></LinearGradientBrush></Border.Background></Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="elitays — новый интерфейс" Foreground="White" FontSize="16" FontWeight="SemiBold"/><TextBlock Text="Чёрный стиль, выбор версий, моды из Modrinth." Foreground="{StaticResource Dim}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+                <TextBlock Grid.Column="2" Text="29.11.2026" Foreground="{StaticResource Dim}" FontSize="12" VerticalAlignment="Bottom"/>
+              </Grid>
+              <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Border Width="110" Height="62" CornerRadius="8" Margin="0,0,16,0"><Border.Background><LinearGradientBrush><GradientStop Color="#222228" Offset="0"/><GradientStop Color="#0A0A0D" Offset="1"/></LinearGradientBrush></Border.Background></Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="Быстрый запуск" Foreground="White" FontSize="16" FontWeight="SemiBold"/><TextBlock Text="Установленная версия стартует без повторной проверки файлов." Foreground="{StaticResource Dim}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+                <TextBlock Grid.Column="2" Text="29.11.2026" Foreground="{StaticResource Dim}" FontSize="12" VerticalAlignment="Bottom"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Style="{StaticResource Card}" Padding="22,16">
+            <StackPanel>
+              <TextBlock Text="▥  Быстрый запуск" Foreground="White" FontSize="15" Margin="0,0,0,10"/>
+              <Button Content="⚙   Настройки профиля" Style="{StaticResource Nav}" Tag="set" Click="Nav_Click"/>
+              <Button Content="📁   Открыть папку игры" Style="{StaticResource Nav}" Click="OpenFolder_Click"/>
+              <Button Content="🔧   Проверить обновления" Style="{StaticResource Nav}" Click="CheckUpd_Click"/>
+              <Button Content="🗑   Удалить версию" Style="{StaticResource Nav}" Click="DelVer_Click"/>
+            </StackPanel>
           </Border>
         </Grid>
-        <StackPanel Grid.Row="1" Margin="22,0,22,18">
-          <TextBlock Text="Версии" Foreground="{StaticResource Fg}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
-          <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" PanningMode="HorizontalOnly">
-            <StackPanel x:Name="CardsRow" Orientation="Horizontal"/>
-          </ScrollViewer>
-        </StackPanel>
       </Grid>
 
       <!-- Версии -->
-      <Grid x:Name="PageVer" Grid.Row="1" Visibility="Collapsed" Margin="26,14,26,22">
+      <Grid x:Name="PageVer" Grid.Column="1" Visibility="Collapsed" Margin="36,48,36,10">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <TextBlock Text="Выбор версии Minecraft (Fabric)" Foreground="White" FontSize="20" FontWeight="Bold" Margin="0,0,0,12"/>
+        <StackPanel Margin="0,0,0,16"><TextBlock Text="Версии" Foreground="White" FontSize="28" FontWeight="SemiBold"/><TextBlock Text="Fabric. Галочка — версия уже установлена." Foreground="{StaticResource Dim}" FontSize="13"/></StackPanel>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="CardsWrap"/></ScrollViewer>
       </Grid>
 
+      <!-- Моды -->
+      <Grid x:Name="PageMods" Grid.Column="1" Visibility="Collapsed" Margin="36,48,36,10">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,14"><TextBlock Text="Моды" Foreground="White" FontSize="28" FontWeight="SemiBold"/><TextBlock x:Name="ModsSub" Text="Поиск в Modrinth для выбранной версии (Fabric)" Foreground="{StaticResource Dim}" FontSize="13"/></StackPanel>
+        <Grid Grid.Row="1" Margin="0,0,0,14">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBox x:Name="ModQuery" KeyDown="ModQuery_Key"/>
+          <Button Grid.Column="1" Content="Найти" Style="{StaticResource Ghost}" Click="ModSearch_Click" Margin="10,0,0,0"/>
+          <Button Grid.Column="2" Content="Установленные" Style="{StaticResource Ghost}" Click="ModInstalled_Click" Margin="10,0,0,0"/>
+        </Grid>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="ModList"/></ScrollViewer>
+      </Grid>
+
       <!-- Настройки -->
-      <ScrollViewer x:Name="PageSet" Grid.Row="1" Visibility="Collapsed" Margin="26,14,26,22" VerticalScrollBarVisibility="Auto">
-        <StackPanel Width="520" HorizontalAlignment="Left">
-          <TextBlock Text="Настройки" Foreground="White" FontSize="20" FontWeight="Bold" Margin="0,0,0,12"/>
+      <ScrollViewer x:Name="PageSet" Grid.Column="1" Visibility="Collapsed" Margin="36,48,36,10" VerticalScrollBarVisibility="Auto">
+        <StackPanel Width="560" HorizontalAlignment="Left">
+          <TextBlock Text="Настройки" Foreground="White" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,16"/>
           <TextBlock x:Name="RamLabel" Foreground="{StaticResource Fg}" FontSize="14"/>
-          <Slider x:Name="Ram" Minimum="2" Maximum="16" Value="4" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="Ram_Changed" Margin="0,6,0,6"/>
+          <Slider x:Name="Ram" Minimum="2" Maximum="16" Value="4" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="Ram_Changed" Margin="0,8,0,6"/>
           <CheckBox x:Name="Opt" Content="Оптимизированные JVM-флаги (G1GC)"/>
           <CheckBox x:Name="Full" Content="Полный экран"/>
           <CheckBox x:Name="CloseAfter" Content="Закрывать лаунчер после запуска"/>
-          <TextBlock Text="Свои JVM-аргументы" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,16,0,4"/>
+          <TextBlock Text="Свои JVM-аргументы" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,18,0,4"/>
           <TextBox x:Name="ExtraJvm"/>
-          <TextBlock Text="Мод untilits ставится только на 1.21.11. На остальных версиях запускается чистый Fabric." Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,16,0,0"/>
         </StackPanel>
       </ScrollViewer>
+
+      <!-- О лаунчере -->
+      <StackPanel x:Name="PageAbout" Grid.Column="1" Visibility="Collapsed" Margin="36,48,36,10">
+        <TextBlock Text="О лаунчере" Foreground="White" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,12"/>
+        <TextBlock Text="elitays — лаунчер Minecraft. Скачивает игру, Fabric, Fabric API и Java 21, запускает с офлайн-ником." Foreground="{StaticResource Fg}" FontSize="14" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <TextBlock Text="Мод untilits ставится только на 1.21.11. Данные лежат в %APPDATA%\.untilits." Foreground="{StaticResource Dim}" FontSize="13" TextWrapping="Wrap"/>
+      </StackPanel>
+
+      <!-- журнал -->
+      <Border x:Name="LogBox" Grid.Column="1" Visibility="Collapsed" Width="560" Height="300" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,14" Background="#F208080B" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="14" Padding="8" Panel.ZIndex="8">
+        <TextBox x:Name="Log" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0" FontFamily="Consolas" FontSize="11"/>
+      </Border>
+
+      <!-- статус-бар -->
+      <Border Grid.Row="1" Grid.Column="1" BorderBrush="#1FFFFFFF" BorderThickness="0,1,0,0" Background="#0A0A0D"/>
+      <Grid Grid.Row="1" Grid.Column="1" Margin="30,0,24,0">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Ellipse Width="12" Height="12" Fill="White" Margin="0,0,12,0" VerticalAlignment="Center"/>
+        <TextBlock x:Name="Status" Grid.Column="1" Text="Готов к запуску" Foreground="{StaticResource Fg}" FontSize="14" VerticalAlignment="Center"/>
+        <ProgressBar x:Name="Bar" Grid.Column="2" Height="4" Margin="28,0,28,0" Minimum="0" Maximum="100" Background="#22FFFFFF" Foreground="White" BorderThickness="0" VerticalAlignment="Center"/>
+        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Content="Журнал" Style="{StaticResource Ghost}" Click="LogToggle_Click" Margin="0,0,8,0"/>
+          <Button Content="⟳" Style="{StaticResource Ghost}" Click="CheckUpd_Click"/>
+        </StackPanel>
+      </Grid>
     </Grid>
-  </Border>
+  </Grid>
 </Window>

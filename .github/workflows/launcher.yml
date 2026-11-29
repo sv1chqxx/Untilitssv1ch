@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     paths: ['launcher/**', '.github/workflows/launcher.yml']
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -17,3 +19,15 @@ jobs:
         run: dotnet publish launcher/UntilitsLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out
       - uses: actions/upload-artifact@v4
         with: { name: UntilitsLauncher, path: out/UntilitsLauncher.exe }
+      - name: Commit exe
+        shell: bash
+        run: |
+          mkdir -p launcher-dist
+          cp out/UntilitsLauncher.exe launcher-dist/
+          ls -la launcher-dist
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add -f launcher-dist
+          git commit -m "Add built launcher exe [skip ci]" || exit 0
+          git pull --rebase origin main
+          git push

@@ -26,6 +26,7 @@ public final class Aim {
     private static long lastAttack;
     private static float need = 0.95f;
     private static final Random R = new Random();
+    private static final NeuroAura NEURO = new NeuroAura();
 
     private Aim() { }
 
@@ -46,7 +47,7 @@ public final class Aim {
                         .min(Comparator.comparingDouble(e -> fovTo(mc, e.getBoundingBox().getCenter()))).orElse(null);
             }
         } else target = null;
-        if (d.kaOn) killaura(mc); else kaTarget = null;
+        if (d.kaOn) killaura(mc); else { kaTarget = null; NEURO.reset(); }
         if (d.trigOn) trigger(mc); else wait = -1;
     }
 
@@ -70,34 +71,48 @@ public final class Aim {
         return false;
     }
 
+    /** NeuroAura: adaptive target-motion prediction with the existing Untilits combat settings. */
     private static void killaura(MinecraftClient mc) {
         Cfg.Data d = Cfg.D;
-        double rsq = (double) d.kaRange * d.kaRange;
-        java.util.List<LivingEntity> list = new java.util.ArrayList<>();
-        Vec3d eyeP = mc.player.getEyePos();
-        for (LivingEntity e : mc.world.getEntitiesByClass(LivingEntity.class, mc.player.getBoundingBox().expand(d.kaRange + 1.0), x -> kaValid(mc, x))) {
-            if (boxDistSq(eyeP, e.getBoundingBox()) > rsq) continue;
-            if (!d.kaWalls && !mc.player.canSee(e)) continue;
-            if (d.kaFov < 360 && fovTo(mc, e.getBoundingBox().getCenter()) > d.kaFov / 2.0) continue;
-            list.add(e);
+        double range = Math.max(2.0, Math.min(6.0, d.kaRange));
+        double rangeSq = range * range;
+        Vec3d eye = mc.player.getEyePos();
+        java.util.List<LivingEntity> candidates = new java.util.ArrayList<>();
+
+        for (LivingEntity entity : mc.world.getEntitiesByClass(
+                LivingEntity.class,
+                mc.player.getBoundingBox().expand(range + 1.0),
+                e -> kaValid(mc, e))) {
+            if (boxDistSq(eye, entity.getBoundingBox()) > rangeSq) continue;
+            if (!d.kaWalls && !mc.player.canSee(entity)) continue;
+            if (d.kaFov < 360 && fovTo(mc, entity.getBoundingBox().getCenter()) > d.kaFov / 2.0) continue;
+            candidates.add(entity);
         }
-        list.sort(Comparator.comparingDouble(e -> switch (d.kaPrio) {
+
+        candidates.sort(Comparator.comparingDouble(e -> switch (d.kaPrio) {
             case 1 -> e.getHealth();
             case 2 -> fovTo(mc, e.getBoundingBox().getCenter());
-            default -> mc.player.squaredDistanceTo(e);
+            default -> boxDistSq(eye, e.getBoundingBox());
         }));
-        kaTarget = list.isEmpty() ? null : list.get(0);
-        if (kaTarget == null) return;
-        float need = d.kaMode == 2 ? 0.9f : 0.95f;
-        if (mc.player.getAttackCooldownProgress(0.5f) < need) return;
-        boolean hit = false;
-        for (LivingEntity e : list) {
-            if (shielded(e) || !aimed(mc, e, d.kaRange + 0.5)) continue;
-            mc.interactionManager.attackEntity(mc.player, e);
-            hit = true;
-            if (!d.kaMulti) break;
+        kaTarget = candidates.isEmpty() ? null : candidates.get(0);
+        if (kaTarget == null) { NEURO.reset(); return; }
+
+        NEURO.observe(kaTarget);
+        float cooldown = d.kaMode == 2 ? 0.90f : 0.95f;
+        if (mc.player.getAttackCooldownProgress(0.5f) < cooldown) return;
+
+        boolean attacked = false;
+        int limit = d.kaMulti ? Math.min(4, candidates.size()) : 1;
+        for (int i = 0; i < limit; i++) {
+            LivingEntity entity = candidates.get(i);
+            if (shielded(entity)) continue;
+            // Ray is tested against the entity hitbox, not the block raycast. This preserves
+            // the configured through-wall option while still requiring the player to aim at it.
+            if (!aimed(mc, entity, range + 0.5)) continue;
+            mc.interactionManager.attackEntity(mc.player, entity);
+            attacked = true;
         }
-        if (hit) mc.player.swingHand(Hand.MAIN_HAND);
+        if (attacked) mc.player.swingHand(Hand.MAIN_HAND);
     }
 
     /** Ближайшая к текущему прицелу точка хитбокса: ассист помогает попасть в ту часть тела, куда игрок уже целится. */
@@ -139,7 +154,7 @@ public final class Aim {
         if (mc.player == null) { haveLast = false; return; }
         Cfg.Data d = Cfg.D;
         if (d.kaOn && d.kaRotate && kaTarget != null && mc.currentScreen == null && !Freecam.active) {
-            float[] ka = angles(mc.player.getEyePos(), aimPoint(mc, kaTarget).lerp(kaTarget.getBoundingBox().getCenter(), 0.5));
+            float[] ka = angles(mc.player.getEyePos(), NEURO.predictPoint(kaTarget).lerp(aimPoint(mc, kaTarget), 0.35));
             float yd = MathHelper.wrapDegrees(ka[0] - mc.player.getYaw()), pd = ka[1] - mc.player.getPitch();
             float lim = d.kaRotate ? (d.kaMode == 1 ? 18f : 9f) : 180f, k = d.kaRotate ? 0.3f : 1f;
             mc.player.setYaw(mc.player.getYaw() + MathHelper.clamp(yd * k, -lim, lim));

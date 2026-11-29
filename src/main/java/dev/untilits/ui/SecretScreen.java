@@ -126,18 +126,13 @@ public final class SecretScreen extends UiScreen {
                 items.add(feat("hbMobs", "Hitbox: и мобы"));
             }
             case 7 -> {
-                // KillAura uses the shared Features registry and Cfg model. Keep its
-                // settings together here so the ordinary menu remains uncluttered.
-                items.add(new Section("KillAura — параметры боя"));
+                items.add(new Section("KILLAURA — ОДНА ВИДИМАЯ ЦЕЛЬ"));
                 items.add(feat("kaOn", "KillAura"));
-                items.add(new Cycle("Режим", () -> Aim.KA_MODES[d.kaMode], () -> { d.kaMode = (d.kaMode + 1) % Aim.KA_MODES.length; Aim.applyKaPreset(); init(); }));
-                items.add(new Slider("Дистанция", 2, 6, 1, " бл.", () -> d.kaRange, v -> d.kaRange = v));
-                items.add(new Slider("FOV", 30, 360, 30, "°", () -> d.kaFov, v -> d.kaFov = v));
-                items.add(new Toggle("Бить через стены и сущности", () -> d.kaWalls, v -> d.kaWalls = v));
-                items.add(new Toggle("Несколько целей за раз", () -> d.kaMulti, v -> d.kaMulti = v));
-                items.add(new Toggle("Не бить блокирующих щитом", () -> d.skipShield, v -> d.skipShield = v));
-                items.add(new Toggle("Плавный поворот камеры", () -> d.kaRotate, v -> d.kaRotate = v));
-                items.add(new Cycle("Приоритет", () -> Aim.KA_PRIO[d.kaPrio], () -> d.kaPrio = (d.kaPrio + 1) % Aim.KA_PRIO.length));
+                items.add(new Slider("Радиус поиска", 2, 3, 1, " бл.", () -> Math.min(3, d.kaRange), v -> d.kaRange = v));
+                items.add(new Slider("Угол поиска", 30, 180, 15, "°", () -> d.kaFov, v -> d.kaFov = v));
+                items.add(new Toggle("Плавная доводка камеры", () -> d.kaRotate, v -> d.kaRotate = v));
+                items.add(new Toggle("Пропускать цель со щитом", () -> d.skipShield, v -> d.skipShield = v));
+                items.add(new Cycle("Приоритет цели", () -> Aim.KA_PRIO[d.kaPrio], () -> d.kaPrio = (d.kaPrio + 1) % Aim.KA_PRIO.length));
                 items.add(new Toggle("Игроки", () -> d.kaPlayers, v -> d.kaPlayers = v));
                 items.add(new Toggle("Враждебные мобы", () -> d.kaHostile, v -> d.kaHostile = v));
                 items.add(new Toggle("Животные", () -> d.kaAnimals, v -> d.kaAnimals = v));

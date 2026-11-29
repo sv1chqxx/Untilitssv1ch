@@ -1,6 +1,7 @@
 package dev.untilits.ui;
 
 import dev.untilits.Binds;
+import dev.untilits.Aim;
 import dev.untilits.CombatFx;
 import dev.untilits.Cfg;
 import dev.untilits.Unhook;
@@ -29,7 +30,7 @@ import java.util.function.Supplier;
  * ЛКМ по плашке — вкл/выкл, ПКМ — настройки сбоку, СКМ — привязка клавиши.
  */
 public final class MainScreen extends UiScreen {
-    private static final String[] TABS = {"Функции", "Визуал", "Оптимизация"};
+    private static final String[] TABS = {"Бой", "Функции", "Визуал", "Оптимизация"};
     private static final String[] CORNERS = {"Лево-верх", "Право-верх", "Лево-низ", "Право-низ"};
     private static final int PW = 212;       // ширина боковой панели настроек
     private static int tab = 0;
@@ -52,7 +53,7 @@ public final class MainScreen extends UiScreen {
 
     @Override
     protected void init() {
-        layoutPanel(348, 256);
+        layoutPanel(Math.min(620, width - 16), Math.min(430, height - 16));
         buildPlates();
         rebuildPanel();
         panelA = panel != null ? 1f : 0f;
@@ -115,6 +116,11 @@ public final class MainScreen extends UiScreen {
         Cfg.Data d = Cfg.D;
         switch (tab) {
             case 0 -> {
+                plates.add(plate("NeuroAura / KillAura", "kaOn", def("neuroaura", "NeuroAura", this::pNeuroAura)));
+                plates.add(plate("AimAssist", "aimOn", null));
+                plates.add(plate("TriggerBot", "trigOn", null));
+            }
+            case 1 -> {
                 PanelDef hud = def("hud", "HUD", this::pHud);
                 plates.add(plate("FPS", "fps", hud));
                 plates.add(plate("CPS", "cps", hud));
@@ -131,7 +137,7 @@ public final class MainScreen extends UiScreen {
                 plates.add(plate("Уведомления", "notif", null));
                 plates.add(plate("FastEXP", "fastExp", null));
             }
-            case 1 -> {
+            case 2 -> {
                 plates.add(plate("Target ESP", "tgtEsp", def("tgt", "Target ESP", this::pTgt)));
                 plates.add(plate("Карточка цели", "tgtInfo", null));
                 plates.add(plate("Ambience", "ambOn", def("amb", "Ambience", this::pAmb)));
@@ -181,6 +187,31 @@ public final class MainScreen extends UiScreen {
     private PanelDef def(String key, String title, Supplier<List<Item>> b) { return new PanelDef(key, title, b); }
 
     // ======================================================= содержимое панелей настроек
+
+    private List<Item> pNeuroAura() {
+        Cfg.Data d = Cfg.D;
+        List<Item> l = new ArrayList<>();
+        l.add(new Section("Neuro targeting"));
+        l.add(new Hint("Адаптивный прогноз движения цели на основе обучаемой модели"));
+        l.add(new Cycle("Режим", () -> Aim.KA_MODES[d.kaMode], () -> {
+            d.kaMode = (d.kaMode + 1) % Aim.KA_MODES.length;
+            Aim.applyKaPreset();
+            rebuildPanel();
+        }));
+        l.add(new Slider("Дальность", 2, 6, 1, " блоков", () -> d.kaRange, v -> d.kaRange = v));
+        l.add(new Slider("Угол обзора", 30, 360, 15, "°", () -> d.kaFov, v -> d.kaFov = v));
+        l.add(new Cycle("Приоритет", () -> new String[]{"Дистанция", "Здоровье", "Угол"}[d.kaPrio], () -> d.kaPrio = (d.kaPrio + 1) % 3));
+        l.add(new Section("Цели"));
+        l.add(new Toggle("Игроки", () -> d.kaPlayers, v -> d.kaPlayers = v));
+        l.add(new Toggle("Враждебные мобы", () -> d.kaHostile, v -> d.kaHostile = v));
+        l.add(new Toggle("Животные", () -> d.kaAnimals, v -> d.kaAnimals = v));
+        l.add(new Section("Поведение"));
+        l.add(new Toggle("Удары через стены", () -> d.kaWalls, v -> d.kaWalls = v));
+        l.add(new Toggle("Несколько целей", () -> d.kaMulti, v -> d.kaMulti = v));
+        l.add(new Toggle("Поворот к цели", () -> d.kaRotate, v -> d.kaRotate = v));
+        l.add(new Toggle("Пропускать блокирующих щитом", () -> d.skipShield, v -> d.skipShield = v));
+        return l;
+    }
 
     private List<Item> pHud() {
         Cfg.Data d = Cfg.D;
@@ -461,7 +492,8 @@ public final class MainScreen extends UiScreen {
 
     private int vy0() { return py + 52; }
     private int vy1() { return py + ph - 22; }
-    private int cw() { return (pw - 32 - 6) / 2; }
+    private int contentX() { return px + 158; }
+    private int cw() { return (pw - 174 - 6) / 2; }
     private int rows() { return (plates.size() + 1) / 2; }
     private int maxScrollMain() { return Math.max(0, rows() * 30 - (vy1() - vy0())); }
 
@@ -469,7 +501,7 @@ public final class MainScreen extends UiScreen {
         int cw = cw();
         for (int i = 0; i < plates.size(); i++) {
             Plate p = plates.get(i);
-            p.x = px + 16 + (i % 2) * (cw + 6);
+            p.x = contentX() + (i % 2) * (cw + 6);
             p.y = vy0() + (i / 2) * 30 - scrollMain;
             p.w = cw;
             p.h = 26;
@@ -539,9 +571,7 @@ public final class MainScreen extends UiScreen {
     }
 
     private int tabX(int i) {
-        int x = px + 16;
-        for (int k = 0; k < i; k++) x += Gfx.tw(TABS[k]) + 18 + 4;
-        return x;
+        return px + 12;
     }
 
     private int themeX() { String s = "Тема"; return px + pw - 16 - (Gfx.tw(s) + 18); }
@@ -549,23 +579,35 @@ public final class MainScreen extends UiScreen {
     @Override
     protected void header(DrawContext c, int mx, int my) {
         int acc = Cfg.D.accent;
-        Gfx.round(c, px + 16, py + 12, 8, 8, 4, acc);
-        Gfx.shadow(c, "Untilits", px + 30, py + 12, 0xFFFFFFFF);
-        // тема
+        Gfx.round(c, px + 16, py + 13, 8, 8, 4, acc);
+        Gfx.shadow(c, "UNTILITS", px + 30, py + 11, 0xFFFFFFFF);
+        Gfx.text(c, "NEURO  /  MODULES", px + 30, py + 22, 0x66FFFFFF);
+
+        // Отдельная навигационная колонка в стиле присланного Panel GUI.
+        int sideX = px + 10, sideY = py + 48, sideW = 138, sideH = ph - 76;
+        Gfx.round(c, sideX, sideY, sideW, sideH, 9, 0x17101018);
+        for (int i = 0; i < TABS.length; i++) {
+            int by = sideY + 9 + i * 31;
+            boolean sel = i == tab;
+            boolean hov = mx >= sideX + 6 && mx < sideX + sideW - 6 && my >= by && my < by + 25;
+            Gfx.round(c, sideX + 6, by, sideW - 12, 25, 7,
+                    sel ? Gfx.withAlpha(acc, 68) : (hov ? 0x20FFFFFF : 0x08000000));
+            if (sel) Gfx.round(c, sideX + 6, by + 6, 2, 13, 1, acc);
+            Gfx.text(c, TABS[i], sideX + 14, by + 9, sel ? 0xFFFFFFFF : Gfx.DIM);
+        }
+
+        // Тема вынесена в компактную кнопку шапки.
         int tx = themeX(), tw = Gfx.tw("Тема") + 18;
         boolean themeOpen = panel != null && panel.key().equals("theme");
         boolean th = mx >= tx && mx < tx + tw && my >= py + 8 && my < py + 24;
         Gfx.round(c, tx, py + 9, tw, 15, 7, themeOpen ? Gfx.withAlpha(acc, 210) : (th ? 0x2AFFFFFF : 0x16FFFFFF));
         Gfx.text(c, "Тема", tx + 9, py + 13, themeOpen ? 0xFFFFFFFF : Gfx.DIM);
-        // вкладки
-        for (int i = 0; i < TABS.length; i++) {
-            int bx = tabX(i), bw = Gfx.tw(TABS[i]) + 18, by = py + 28;
-            boolean sel = i == tab, hov = mx >= bx && mx < bx + bw && my >= by && my < by + 17;
-            Gfx.round(c, bx, by, bw, 17, 8, sel ? Gfx.withAlpha(acc, 210) : (hov ? 0x26FFFFFF : 0x14FFFFFF));
-            Gfx.text(c, TABS[i], bx + 9, by + 5, sel ? 0xFFFFFFFF : Gfx.DIM);
-        }
-        // плашки в области просмотра
-        c.enableScissor(px + 4, vy0() - 2, px + pw - 4, vy1() + 2);
+
+        long enabled = plates.stream().filter(p -> p.get.getAsBoolean()).count();
+        String count = enabled + " ACTIVE";
+        Gfx.text(c, count, contentX(), py + 39, Gfx.withAlpha(acc, 235));
+
+        c.enableScissor(contentX() - 3, vy0() - 2, px + pw - 5, vy1() + 2);
         for (Plate p : plates) if (p.y + p.h > vy0() - 2 && p.y < vy1() + 2) p.draw(c, mx, my);
         c.disableScissor();
         int ms = maxScrollMain();
@@ -575,16 +617,11 @@ public final class MainScreen extends UiScreen {
             int ty = vy0() + (trackH - thh) * scrollMain / ms;
             Gfx.round(c, px + pw - 9, ty, 3, thh, 1, 0x55FFFFFF);
         }
-        String hint = bindingId != null ? "Нажми клавишу…  (Esc — отмена, Backspace — снять)" : "ЛКМ — вкл/выкл   ПКМ — настройки   СКМ — клавиша";
-        Gfx.text(c, hint, px + 16, py + ph - 14, bindingId != null ? Gfx.withAlpha(acc, 255) : 0x55FFFFFF);
-        // Скрытый переход оставлен на прежнем месте и с прежней зоной клика.
-        // В обычном состоянии метка почти прозрачная; при наведении лишь немного заметнее.
+        String hint = bindingId != null ? "Нажми клавишу…  (Esc — отмена, Backspace — снять)" : "CLICK — TOGGLE     RIGHT CLICK — SETTINGS     MIDDLE — BIND";
+        Gfx.text(c, hint, contentX(), py + ph - 14, bindingId != null ? Gfx.withAlpha(acc, 255) : 0x55FFFFFF);
         int cx = px + pw - 11, cy = py + ph - 11;
         boolean near = Math.abs(mx - cx) <= 6 && Math.abs(my - cy) <= 6;
-        if (!Unhook.active) {
-            int marker = near ? 0x0CFFFFFF : 0x03FFFFFF;
-            Gfx.round(c, cx - 2, cy - 2, 5, 5, 1, marker);
-        }
+        if (!Unhook.active) Gfx.disc(c, cx, cy, 3, near ? 0x1CFFFFFF : 0x07FFFFFF);
     }
 
     private void drawPanel(DrawContext c, int mx, int my) {
@@ -644,19 +681,22 @@ public final class MainScreen extends UiScreen {
         if (b == 0) {
             int tx = themeX(), tw = Gfx.tw("Тема") + 18;
             if (mx >= tx && mx < tx + tw && my >= py + 8 && my < py + 24) { openPanel(def("theme", "Тема", this::pTheme)); return true; }
-            for (int i = 0; i < TABS.length; i++) {
-                int bx = tabX(i), bw = Gfx.tw(TABS[i]) + 18, by = py + 28;
-                if (mx >= bx && mx < bx + bw && my >= by && my < by + 17) {
-                    tab = i;
-                    scrollMain = 0;
-                    buildPlates();
-                    return true;
+            int sideX = px + 10, sideY = py + 48;
+            if (mx >= sideX + 6 && mx < sideX + 132) {
+                for (int i = 0; i < TABS.length; i++) {
+                    int by = sideY + 9 + i * 31;
+                    if (my >= by && my < by + 25) {
+                        tab = i;
+                        scrollMain = 0;
+                        buildPlates();
+                        return true;
+                    }
                 }
             }
             int cx = px + pw - 11, cy = py + ph - 11;
             if (!Unhook.active && Math.abs(mx - cx) <= 6 && Math.abs(my - cy) <= 6) { client.setScreen(new PasswordScreen()); return true; }
         }
-        if (my >= vy0() && my < vy1()) {
+        if (mx >= contentX() - 2 && my >= vy0() && my < vy1()) {
             for (Plate p : plates) {
                 if (!p.hit(mx, my)) continue;
                 TextBox.focused = null;

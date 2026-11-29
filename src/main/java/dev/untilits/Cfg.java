@@ -36,7 +36,7 @@ public final class Cfg {
 
     public static final class Data {
         // оформление
-        public int accent = 0xFF5B8CFF;
+        public int accent = 0xFFF49AE8;
         public int glass = 0x101A2E;     // RGB тона стекла
         public int glassPct = 78;        // прозрачность стекла, %
 

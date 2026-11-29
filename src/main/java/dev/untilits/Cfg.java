@@ -128,9 +128,9 @@ public final class Cfg {
         public boolean killCam;
         public boolean aimOn, aimPlayers = true, aimMobs, aimVert = true, trigOn, trigCrit, trigPlayers = true, trigMobs;
         public int aimDist = 3, aimFov = 60, aimStrength = 50, trigDist = 3;
-        public boolean skipShield = true, kaOn, kaPlayers = true, kaHostile = true, kaAnimals, kaWalls, kaMulti, kaRotate = true;
+        public boolean skipShield = true, kaOn, kaNeuro = true, kaPlayers = true, kaHostile = true, kaAnimals, kaWalls, kaRotate = true;
         public int kaMode, kaRange = 3, kaFov = 90, kaPrio;
-        public boolean trigRand = true, trigTps = true, fullbright, bpsHud, clockHud, distHud, comboHud;
+        public boolean fullbright, bpsHud, clockHud, distHud, comboHud;
 
         public String pass = "";
     }

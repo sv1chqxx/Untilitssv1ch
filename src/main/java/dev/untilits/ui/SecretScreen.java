@@ -126,9 +126,12 @@ public final class SecretScreen extends UiScreen {
                 items.add(feat("hbMobs", "Hitbox: и мобы"));
             }
             case 7 -> {
-                items.add(new Section("KILLAURA — ОДНА ВИДИМАЯ ЦЕЛЬ"));
+                items.add(new Section("KILLAURA"));
                 items.add(feat("kaOn", "KillAura"));
-                items.add(new Slider("Радиус поиска", 2, 3, 1, " бл.", () -> Math.min(3, d.kaRange), v -> d.kaRange = v));
+                items.add(new Section("NEURO MODULE"));
+                items.add(feat("neuroAura", "NeuroAura — адаптивный прогноз движения"));
+                items.add(new Slider("Радиус поиска", 2, 6, 1, " бл.", () -> d.kaRange, v -> d.kaRange = v));
+                items.add(new Toggle("Удары через стены", () -> d.kaWalls, v -> d.kaWalls = v));
                 items.add(new Slider("Угол поиска", 30, 180, 15, "°", () -> d.kaFov, v -> d.kaFov = v));
                 items.add(new Toggle("Плавная доводка камеры", () -> d.kaRotate, v -> d.kaRotate = v));
                 items.add(new Toggle("Пропускать цель со щитом", () -> d.skipShield, v -> d.skipShield = v));
@@ -147,8 +150,6 @@ public final class SecretScreen extends UiScreen {
                 items.add(new Section("TriggerBot — удар, когда прицел на цели"));
                 items.add(feat("trigOn", "TriggerBot"));
                 items.add(new Slider("Дистанция", 1, 6, 1, " бл.", () -> d.trigDist, v -> d.trigDist = v));
-                items.add(new Toggle("Рандомная задержка ударов", () -> d.trigRand, v -> d.trigRand = v));
-                items.add(new Toggle("Подстройка под TPS сервера", () -> d.trigTps, v -> d.trigTps = v));
                 items.add(new Toggle("Только криты", () -> d.trigCrit, v -> d.trigCrit = v));
                 items.add(new Toggle("Игроки", () -> d.trigPlayers, v -> d.trigPlayers = v));
                 items.add(new Toggle("Мобы", () -> d.trigMobs, v -> d.trigMobs = v));

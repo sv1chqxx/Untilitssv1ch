@@ -12,7 +12,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.Comparator;
-import java.util.Random;
 
 /** AimAssist (помогает при движении мыши) и TriggerBot (удар при наведении, с рандомной задержкой). */
 public final class Aim {
@@ -22,10 +21,6 @@ public final class Aim {
     private static LivingEntity target;
     private static float lastYaw, lastPitch;
     private static boolean haveLast;
-    private static int wait = -1;
-    private static long lastAttack;
-    private static float need = 0.95f;
-    private static final Random R = new Random();
     private static final NeuroAura NEURO = new NeuroAura();
 
     private Aim() { }
@@ -37,7 +32,7 @@ public final class Aim {
     }
 
     public static void tick(MinecraftClient mc) {
-        if (mc.player == null || mc.world == null || mc.currentScreen != null) { target = null; wait = -1; return; }
+        if (mc.player == null || mc.world == null || mc.currentScreen != null) { target = null; return; }
         Cfg.Data d = Cfg.D;
         if (d.aimOn) {
             double rsq = (double) d.aimDist * d.aimDist;
@@ -48,16 +43,16 @@ public final class Aim {
             }
         } else target = null;
         if (d.kaOn) killaura(mc); else { kaTarget = null; NEURO.reset(); }
-        if (d.trigOn) trigger(mc); else wait = -1;
+        if (d.trigOn) trigger(mc);
     }
 
     /** Пресеты режимов KillAura: после выбора режима настройки можно менять вручную («Своё» ничего не трогает). */
     public static void applyKaPreset() {
         Cfg.Data d = Cfg.D;
         switch (d.kaMode) {
-            case 0 -> { d.kaRange = 3; d.kaFov = 90; d.kaWalls = false; d.kaMulti = false; d.kaRotate = true; }
-            case 1 -> { d.kaRange = 4; d.kaFov = 180; d.kaWalls = false; d.kaMulti = false; d.kaRotate = true; }
-            case 2 -> { d.kaRange = 6; d.kaFov = 360; d.kaWalls = true; d.kaMulti = true; d.kaRotate = false; }
+            case 0 -> { d.kaRange = 3; d.kaFov = 90; d.kaWalls = false; d.kaRotate = true; }
+            case 1 -> { d.kaRange = 4; d.kaFov = 180; d.kaWalls = false; d.kaRotate = true; }
+            case 2 -> { d.kaRange = 6; d.kaFov = 360; d.kaWalls = true; d.kaRotate = false; }
             default -> { }
         }
     }
@@ -97,22 +92,17 @@ public final class Aim {
         kaTarget = candidates.isEmpty() ? null : candidates.get(0);
         if (kaTarget == null) { NEURO.reset(); return; }
 
-        NEURO.observe(kaTarget);
+        if (d.kaNeuro) NEURO.observe(kaTarget); else NEURO.reset();
         float cooldown = d.kaMode == 2 ? 0.90f : 0.95f;
         if (mc.player.getAttackCooldownProgress(0.5f) < cooldown) return;
 
-        boolean attacked = false;
-        int limit = d.kaMulti ? Math.min(4, candidates.size()) : 1;
-        for (int i = 0; i < limit; i++) {
-            LivingEntity entity = candidates.get(i);
-            if (shielded(entity)) continue;
-            // Ray is tested against the entity hitbox, not the block raycast. This preserves
-            // the configured through-wall option while still requiring the player to aim at it.
-            if (!aimed(mc, entity, range + 0.5)) continue;
-            mc.interactionManager.attackEntity(mc.player, entity);
-            attacked = true;
-        }
-        if (attacked) mc.player.swingHand(Hand.MAIN_HAND);
+        // Exactly one selected target per tick; multi-target attacks are intentionally removed.
+        LivingEntity entity = kaTarget;
+        if (shielded(entity)) return;
+        // The configured through-wall option affects visibility selection only.
+        if (!aimed(mc, entity, range + 0.5)) return;
+        mc.interactionManager.attackEntity(mc.player, entity);
+        mc.player.swingHand(Hand.MAIN_HAND);
     }
 
     /** Ближайшая к текущему прицелу точка хитбокса: ассист помогает попасть в ту часть тела, куда игрок уже целится. */
@@ -154,7 +144,10 @@ public final class Aim {
         if (mc.player == null) { haveLast = false; return; }
         Cfg.Data d = Cfg.D;
         if (d.kaOn && d.kaRotate && kaTarget != null && mc.currentScreen == null && !Freecam.active) {
-            float[] ka = angles(mc.player.getEyePos(), NEURO.predictPoint(kaTarget).lerp(aimPoint(mc, kaTarget), 0.35));
+            Vec3d targetPoint = d.kaNeuro
+                    ? NEURO.predictPoint(kaTarget).lerp(aimPoint(mc, kaTarget), 0.35)
+                    : aimPoint(mc, kaTarget);
+            float[] ka = angles(mc.player.getEyePos(), targetPoint);
             float yd = MathHelper.wrapDegrees(ka[0] - mc.player.getYaw()), pd = ka[1] - mc.player.getPitch();
             float lim = d.kaRotate ? (d.kaMode == 1 ? 18f : 9f) : 180f, k = d.kaRotate ? 0.3f : 1f;
             mc.player.setYaw(mc.player.getYaw() + MathHelper.clamp(yd * k, -lim, lim));
@@ -187,24 +180,13 @@ public final class Aim {
 
     private static void trigger(MinecraftClient mc) {
         Cfg.Data d = Cfg.D;
-        if (!(mc.crosshairTarget instanceof EntityHitResult hit) || hit.getType() != HitResult.Type.ENTITY) { wait = -1; return; }
+        if (!(mc.crosshairTarget instanceof EntityHitResult hit) || hit.getType() != HitResult.Type.ENTITY) return;
         Entity e = hit.getEntity();
-        if (!(e instanceof LivingEntity le) || !ok(mc, le, d.trigPlayers, d.trigMobs) || shielded(le)) { wait = -1; return; }
-        if (mc.player.squaredDistanceTo(e) > (double) d.trigDist * d.trigDist) { wait = -1; return; }
+        if (!(e instanceof LivingEntity le) || !ok(mc, le, d.trigPlayers, d.trigMobs) || shielded(le)) return;
+        if (mc.player.squaredDistanceTo(e) > (double) d.trigDist * d.trigDist) return;
         if (d.trigCrit && !(mc.player.fallDistance > 0 && !mc.player.isOnGround() && !mc.player.isClimbing() && !mc.player.isTouchingWater())) return;
-        if (mc.player.getAttackCooldownProgress(0.5f) < (d.trigRand ? need : 0.92f)) return;
-        if (d.trigTps) {
-            float tps = Math.max(5f, Math.min(20f, Tps.get()));
-            double periodMs = mc.player.getAttackCooldownProgressPerTick() * 50.0 * (20.0 / tps);
-            if (System.currentTimeMillis() - lastAttack < periodMs * 0.95) return;
-        }
-        if (d.trigRand) {
-            if (wait < 0) wait = R.nextInt(2);       // 0–1 тик случайной задержки
-            if (wait-- > 0) return;
-            need = 0.9f + R.nextFloat() * 0.1f;
-        }
-        wait = -1;
-        lastAttack = System.currentTimeMillis();
+        // Standard vanilla cooldown only. No randomized timing or anti-cheat evasion logic.
+        if (mc.player.getAttackCooldownProgress(0.5f) < 0.92f) return;
         mc.interactionManager.attackEntity(mc.player, e);
         mc.player.swingHand(Hand.MAIN_HAND);
     }

@@ -30,7 +30,7 @@ import java.util.function.Supplier;
  * ЛКМ по плашке — вкл/выкл, ПКМ — настройки сбоку, СКМ — привязка клавиши.
  */
 public final class MainScreen extends UiScreen {
-    private static final String[] TABS = {"Бой", "Функции", "Визуал", "Оптимизация"};
+    private static final String[] TABS = {"Функции", "Визуал", "Оптимизация"};
     private static final String[] CORNERS = {"Лево-верх", "Право-верх", "Лево-низ", "Право-низ"};
     private static final int PW = 212;       // ширина боковой панели настроек
     private static int tab = 0;
@@ -53,7 +53,7 @@ public final class MainScreen extends UiScreen {
 
     @Override
     protected void init() {
-        layoutPanel(Math.min(620, width - 16), Math.min(430, height - 16));
+        layoutPanel(Math.min(500, width - 16), Math.min(340, height - 16));
         buildPlates();
         rebuildPanel();
         panelA = panel != null ? 1f : 0f;
@@ -116,11 +116,6 @@ public final class MainScreen extends UiScreen {
         Cfg.Data d = Cfg.D;
         switch (tab) {
             case 0 -> {
-                plates.add(plate("NeuroAura / KillAura", "kaOn", def("neuroaura", "NeuroAura", this::pNeuroAura)));
-                plates.add(plate("AimAssist", "aimOn", null));
-                plates.add(plate("TriggerBot", "trigOn", null));
-            }
-            case 1 -> {
                 PanelDef hud = def("hud", "HUD", this::pHud);
                 plates.add(plate("FPS", "fps", hud));
                 plates.add(plate("CPS", "cps", hud));
@@ -137,7 +132,7 @@ public final class MainScreen extends UiScreen {
                 plates.add(plate("Уведомления", "notif", null));
                 plates.add(plate("FastEXP", "fastExp", null));
             }
-            case 2 -> {
+            case 1 -> {
                 plates.add(plate("Target ESP", "tgtEsp", def("tgt", "Target ESP", this::pTgt)));
                 plates.add(plate("Карточка цели", "tgtInfo", null));
                 plates.add(plate("Ambience", "ambOn", def("amb", "Ambience", this::pAmb)));
@@ -207,7 +202,6 @@ public final class MainScreen extends UiScreen {
         l.add(new Toggle("Животные", () -> d.kaAnimals, v -> d.kaAnimals = v));
         l.add(new Section("Поведение"));
         l.add(new Toggle("Удары через стены", () -> d.kaWalls, v -> d.kaWalls = v));
-        l.add(new Toggle("Несколько целей", () -> d.kaMulti, v -> d.kaMulti = v));
         l.add(new Toggle("Поворот к цели", () -> d.kaRotate, v -> d.kaRotate = v));
         l.add(new Toggle("Пропускать блокирующих щитом", () -> d.skipShield, v -> d.skipShield = v));
         return l;
@@ -492,8 +486,8 @@ public final class MainScreen extends UiScreen {
 
     private int vy0() { return py + 52; }
     private int vy1() { return py + ph - 22; }
-    private int contentX() { return px + 158; }
-    private int cw() { return (pw - 174 - 6) / 2; }
+    private int contentX() { return px + 132; }
+    private int cw() { return (pw - 148 - 6) / 2; }
     private int rows() { return (plates.size() + 1) / 2; }
     private int maxScrollMain() { return Math.max(0, rows() * 30 - (vy1() - vy0())); }
 
@@ -584,16 +578,16 @@ public final class MainScreen extends UiScreen {
         Gfx.text(c, "NEURO  /  MODULES", px + 30, py + 22, 0x66FFFFFF);
 
         // Отдельная навигационная колонка в стиле присланного Panel GUI.
-        int sideX = px + 10, sideY = py + 48, sideW = 138, sideH = ph - 76;
+        int sideX = px + 8, sideY = py + 46, sideW = 112, sideH = ph - 68;
         Gfx.round(c, sideX, sideY, sideW, sideH, 9, 0x17101018);
         for (int i = 0; i < TABS.length; i++) {
-            int by = sideY + 9 + i * 31;
+            int by = sideY + 7 + i * 29;
             boolean sel = i == tab;
             boolean hov = mx >= sideX + 6 && mx < sideX + sideW - 6 && my >= by && my < by + 25;
-            Gfx.round(c, sideX + 6, by, sideW - 12, 25, 7,
+            Gfx.round(c, sideX + 6, by, sideW - 12, 23, 7,
                     sel ? Gfx.withAlpha(acc, 68) : (hov ? 0x20FFFFFF : 0x08000000));
-            if (sel) Gfx.round(c, sideX + 6, by + 6, 2, 13, 1, acc);
-            Gfx.text(c, TABS[i], sideX + 14, by + 9, sel ? 0xFFFFFFFF : Gfx.DIM);
+            if (sel) Gfx.round(c, sideX + 6, by + 5, 2, 13, 1, acc);
+            Gfx.text(c, TABS[i], sideX + 12, by + 8, sel ? 0xFFFFFFFF : Gfx.DIM);
         }
 
         // Тема вынесена в компактную кнопку шапки.
@@ -684,7 +678,7 @@ public final class MainScreen extends UiScreen {
             int sideX = px + 10, sideY = py + 48;
             if (mx >= sideX + 6 && mx < sideX + 132) {
                 for (int i = 0; i < TABS.length; i++) {
-                    int by = sideY + 9 + i * 31;
+                    int by = sideY + 7 + i * 29;
                     if (my >= by && my < by + 25) {
                         tab = i;
                         scrollMain = 0;

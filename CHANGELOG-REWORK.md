@@ -15,3 +15,10 @@
 ## Build status
 - Target: Minecraft Java 1.21.11 / Fabric / Java 21.
 - Source archive only. No JAR is claimed: this environment has no Gradle executable or wrapper distribution available, so compilation and in-game runtime testing remain outstanding.
+
+
+## Исправление по замечаниям
+- Боевые модули убраны из обычного меню P и оставлены в секретной вкладке «Бой».
+- Обычный ClickGUI уменьшен до компактной панели 500×340 с узкой боковой навигацией и карточками в две колонки.
+- В настройках KillAura добавлен отдельный переключаемый модуль NeuroAura; он управляет обучаемым прогнозом движения, а KillAura остаётся отдельным переключателем.
+- Возвращены отдельные настройки ударов через стены и нескольких целей.

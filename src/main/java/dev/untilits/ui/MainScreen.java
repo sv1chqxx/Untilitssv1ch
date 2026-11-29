@@ -577,9 +577,14 @@ public final class MainScreen extends UiScreen {
         }
         String hint = bindingId != null ? "Нажми клавишу…  (Esc — отмена, Backspace — снять)" : "ЛКМ — вкл/выкл   ПКМ — настройки   СКМ — клавиша";
         Gfx.text(c, hint, px + 16, py + ph - 14, bindingId != null ? Gfx.withAlpha(acc, 255) : 0x55FFFFFF);
+        // Скрытый переход оставлен на прежнем месте и с прежней зоной клика.
+        // В обычном состоянии метка почти прозрачная; при наведении лишь немного заметнее.
         int cx = px + pw - 11, cy = py + ph - 11;
         boolean near = Math.abs(mx - cx) <= 6 && Math.abs(my - cy) <= 6;
-        if (!Unhook.active) Gfx.disc(c, cx, cy, 3, near ? 0x1CFFFFFF : 0x07FFFFFF);
+        if (!Unhook.active) {
+            int marker = near ? 0x0CFFFFFF : 0x03FFFFFF;
+            Gfx.round(c, cx - 2, cy - 2, 5, 5, 1, marker);
+        }
     }
 
     private void drawPanel(DrawContext c, int mx, int my) {

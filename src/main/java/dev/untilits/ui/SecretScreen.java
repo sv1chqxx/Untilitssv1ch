@@ -126,7 +126,9 @@ public final class SecretScreen extends UiScreen {
                 items.add(feat("hbMobs", "Hitbox: и мобы"));
             }
             case 7 -> {
-                items.add(new Section("KillAura — авто-удары по целям в радиусе"));
+                // KillAura uses the shared Features registry and Cfg model. Keep its
+                // settings together here so the ordinary menu remains uncluttered.
+                items.add(new Section("KillAura — параметры боя"));
                 items.add(feat("kaOn", "KillAura"));
                 items.add(new Cycle("Режим", () -> Aim.KA_MODES[d.kaMode], () -> { d.kaMode = (d.kaMode + 1) % Aim.KA_MODES.length; Aim.applyKaPreset(); init(); }));
                 items.add(new Slider("Дистанция", 2, 6, 1, " бл.", () -> d.kaRange, v -> d.kaRange = v));

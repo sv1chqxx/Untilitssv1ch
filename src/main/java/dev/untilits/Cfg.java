@@ -128,8 +128,8 @@ public final class Cfg {
         public boolean killCam;
         public boolean aimOn, aimPlayers = true, aimMobs, aimVert = true, trigOn, trigCrit, trigPlayers = true, trigMobs;
         public int aimDist = 3, aimFov = 60, aimStrength = 50, trigDist = 3;
-        public boolean skipShield = true, kaOn, kaNeuro = true, kaPlayers = true, kaHostile = true, kaAnimals, kaWalls, kaRotate = true;
-        public int kaMode, kaRange = 3, kaFov = 90, kaPrio;
+        public boolean skipShield = true, kaOn, kaNeuro = true, kaPlayers = true, kaHostile = true, kaAnimals, kaWalls, kaRotate = true, kaCritOnly;
+        public int kaMode, kaRange = 3, kaFov = 360, kaPrio, kaSpeed = 3;
         public boolean fullbright, bpsHud, clockHud, distHud, comboHud;
 
         public String pass = "";
@@ -180,8 +180,10 @@ public final class Cfg {
         D.killBusDur = clamp(D.killBusDur, 6, 14);
         D.killFpvDur = clamp(D.killFpvDur, 3, 8);
         D.kaMode = clamp(D.kaMode, 0, 3);
-        D.kaRange = clamp(D.kaRange, 2, 6);
+        D.kaRange = clamp(D.kaRange, 2, 3);
         D.kaFov = clamp(D.kaFov, 30, 360);
+        D.kaSpeed = clamp(D.kaSpeed, 1, 8);
+        D.kaWalls = false;
         D.kaPrio = clamp(D.kaPrio, 0, 2);
         D.aimDist = clamp(D.aimDist, 1, 6);
         D.aimFov = clamp(D.aimFov, 10, 180);

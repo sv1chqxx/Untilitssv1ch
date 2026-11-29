@@ -3,6 +3,7 @@ package dev.untilits;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Hand;
@@ -21,6 +22,7 @@ public final class Aim {
     private static LivingEntity target;
     private static float lastYaw, lastPitch;
     private static boolean haveLast;
+    private static int kaLastAttackTick = Integer.MIN_VALUE / 2;
     private static final NeuroAura NEURO = new NeuroAura();
 
     private Aim() { }
@@ -32,7 +34,13 @@ public final class Aim {
     }
 
     public static void tick(MinecraftClient mc) {
-        if (mc.player == null || mc.world == null || mc.currentScreen != null) { target = null; return; }
+        if (mc.player == null || mc.world == null || mc.currentScreen != null) {
+            target = null;
+            kaTarget = null;
+            NEURO.reset();
+            haveLast = false;
+            return;
+        }
         Cfg.Data d = Cfg.D;
         if (d.aimOn) {
             double rsq = (double) d.aimDist * d.aimDist;
@@ -42,17 +50,22 @@ public final class Aim {
                         .min(Comparator.comparingDouble(e -> fovTo(mc, e.getBoundingBox().getCenter()))).orElse(null);
             }
         } else target = null;
-        if (d.kaOn) killaura(mc); else { kaTarget = null; NEURO.reset(); }
+        if (d.kaOn) killaura(mc);
+        else {
+            kaTarget = null;
+            kaLastAttackTick = Integer.MIN_VALUE / 2;
+            NEURO.reset();
+        }
         if (d.trigOn) trigger(mc);
     }
 
-    /** Пресеты режимов KillAura: после выбора режима настройки можно менять вручную («Своё» ничего не трогает). */
+    /** Пресеты оставлены для совместимости со старыми конфигами; недоступные серверу режимы не включаются. */
     public static void applyKaPreset() {
         Cfg.Data d = Cfg.D;
         switch (d.kaMode) {
-            case 0 -> { d.kaRange = 3; d.kaFov = 90; d.kaWalls = false; d.kaRotate = true; }
-            case 1 -> { d.kaRange = 4; d.kaFov = 180; d.kaWalls = false; d.kaRotate = true; }
-            case 2 -> { d.kaRange = 6; d.kaFov = 360; d.kaWalls = true; d.kaRotate = false; }
+            case 0 -> { d.kaRange = 3; d.kaFov = 90; d.kaWalls = false; }
+            case 1 -> { d.kaRange = 3; d.kaFov = 180; d.kaWalls = false; }
+            case 2 -> { d.kaRange = 3; d.kaFov = 360; d.kaWalls = false; }
             default -> { }
         }
     }
@@ -66,43 +79,80 @@ public final class Aim {
         return false;
     }
 
-    /** NeuroAura: adaptive target-motion prediction with the existing Untilits combat settings. */
+    private static boolean kaCandidate(MinecraftClient mc, LivingEntity e, double rangeSq) {
+        Cfg.Data d = Cfg.D;
+        if (e == null || !kaValid(mc, e)) return false;
+        if (boxDistSq(mc.player.getEyePos(), e.getBoundingBox()) > rangeSq) return false;
+        // Никаких атак сквозь блоки: цель должна быть видна из позиции игрока.
+        if (!mc.player.canSee(e)) return false;
+        return d.kaFov >= 360 || fovTo(mc, e.getBoundingBox().getCenter()) <= d.kaFov / 2.0;
+    }
+
+    /** KillAura keeps a target lock until it becomes invalid, preventing tick-by-tick target hopping. */
     private static void killaura(MinecraftClient mc) {
         Cfg.Data d = Cfg.D;
-        double range = Math.max(2.0, Math.min(6.0, d.kaRange));
+        double range = Math.max(2.0, Math.min(3.0, d.kaRange));
         double rangeSq = range * range;
-        Vec3d eye = mc.player.getEyePos();
-        java.util.List<LivingEntity> candidates = new java.util.ArrayList<>();
 
-        for (LivingEntity entity : mc.world.getEntitiesByClass(
-                LivingEntity.class,
-                mc.player.getBoundingBox().expand(range + 1.0),
-                e -> kaValid(mc, e))) {
-            if (boxDistSq(eye, entity.getBoundingBox()) > rangeSq) continue;
-            if (!d.kaWalls && !mc.player.canSee(entity)) continue;
-            if (d.kaFov < 360 && fovTo(mc, entity.getBoundingBox().getCenter()) > d.kaFov / 2.0) continue;
-            candidates.add(entity);
+        if (!kaCandidate(mc, kaTarget, rangeSq)) {
+            kaTarget = mc.world.getEntitiesByClass(
+                            LivingEntity.class,
+                            mc.player.getBoundingBox().expand(range),
+                            e -> kaCandidate(mc, e, rangeSq))
+                    .stream()
+                    .min(Comparator.comparingDouble(e -> boxDistSq(mc.player.getEyePos(), e.getBoundingBox())))
+                    .orElse(null);
+            NEURO.reset();
+        }
+        if (kaTarget == null) {
+            NEURO.reset();
+            return;
         }
 
-        candidates.sort(Comparator.comparingDouble(e -> switch (d.kaPrio) {
-            case 1 -> e.getHealth();
-            case 2 -> fovTo(mc, e.getBoundingBox().getCenter());
-            default -> boxDistSq(eye, e.getBoundingBox());
-        }));
-        kaTarget = candidates.isEmpty() ? null : candidates.get(0);
-        if (kaTarget == null) { NEURO.reset(); return; }
+        if (d.kaNeuro) NEURO.observe(kaTarget);
+        else NEURO.reset();
 
-        if (d.kaNeuro) NEURO.observe(kaTarget); else NEURO.reset();
-        float cooldown = d.kaMode == 2 ? 0.90f : 0.95f;
-        if (mc.player.getAttackCooldownProgress(0.5f) < cooldown) return;
+        // Наведение выполняется один раз за игровой тик с ограниченным угловым шагом.
+        rotateToTarget(mc, kaTarget);
 
-        // Exactly one selected target per tick; multi-target attacks are intentionally removed.
-        LivingEntity entity = kaTarget;
-        if (shielded(entity)) return;
-        // The configured through-wall option affects visibility selection only.
-        if (!aimed(mc, entity, range + 0.5)) return;
-        mc.interactionManager.attackEntity(mc.player, entity);
+        if (shielded(kaTarget)) return;
+        if (d.kaCritOnly && !canCriticalHit(mc)) return;
+        if (!aimed(mc, kaTarget, range + 0.05)) return;
+        if (mc.player.getAttackCooldownProgress(0.5f) < 0.92f) return;
+
+        // Локальный таймер не даёт zeroAttack обойти лимит частоты KillAura.
+        double attackSpeed = mc.player.getAttributeValue(EntityAttributes.ATTACK_SPEED);
+        int cooldownTicks = Math.max(1, (int) Math.ceil(20.0 / Math.max(0.1, attackSpeed)));
+        if (mc.player.age - kaLastAttackTick < cooldownTicks) return;
+
+        mc.interactionManager.attackEntity(mc.player, kaTarget);
         mc.player.swingHand(Hand.MAIN_HAND);
+        kaLastAttackTick = mc.player.age;
+    }
+
+    private static boolean canCriticalHit(MinecraftClient mc) {
+        return !mc.player.isOnGround() && mc.player.fallDistance > 0.0f
+                && !mc.player.isClimbing() && !mc.player.isTouchingWater() && !mc.player.hasVehicle();
+    }
+
+    /** Visible, smoothed camera rotation. It deliberately does not spoof hidden packet rotations. */
+    private static void rotateToTarget(MinecraftClient mc, LivingEntity entity) {
+        if (!Cfg.D.kaRotate || Freecam.active) return;
+        Vec3d center = entity.getBoundingBox().getCenter();
+        Vec3d point = center;
+        if (Cfg.D.kaNeuro) {
+            Vec3d predicted = NEURO.predictPoint(entity);
+            Vec3d lead = predicted.subtract(center);
+            double len = lead.length();
+            if (len > 0.45) lead = lead.multiply(0.45 / len);
+            point = center.add(lead.multiply(0.35));
+        }
+        float[] desired = angles(mc.player.getEyePos(), point);
+        float maxStep = MathHelper.clamp(Cfg.D.kaSpeed, 1, 8);
+        float yawDelta = MathHelper.wrapDegrees(desired[0] - mc.player.getYaw());
+        float pitchDelta = desired[1] - mc.player.getPitch();
+        mc.player.setYaw(mc.player.getYaw() + MathHelper.clamp(yawDelta, -maxStep, maxStep));
+        mc.player.setPitch(MathHelper.clamp(mc.player.getPitch() + MathHelper.clamp(pitchDelta, -maxStep, maxStep), -90.0f, 90.0f));
     }
 
     /** Ближайшая к текущему прицелу точка хитбокса: ассист помогает попасть в ту часть тела, куда игрок уже целится. */
@@ -143,18 +193,8 @@ public final class Aim {
     public static void frame(MinecraftClient mc) {
         if (mc.player == null) { haveLast = false; return; }
         Cfg.Data d = Cfg.D;
-        if (d.kaOn && d.kaRotate && kaTarget != null && mc.currentScreen == null && !Freecam.active) {
-            Vec3d targetPoint = d.kaNeuro
-                    ? NEURO.predictPoint(kaTarget).lerp(aimPoint(mc, kaTarget), 0.35)
-                    : aimPoint(mc, kaTarget);
-            float[] ka = angles(mc.player.getEyePos(), targetPoint);
-            float yd = MathHelper.wrapDegrees(ka[0] - mc.player.getYaw()), pd = ka[1] - mc.player.getPitch();
-            float lim = d.kaRotate ? (d.kaMode == 1 ? 18f : 9f) : 180f, k = d.kaRotate ? 0.3f : 1f;
-            mc.player.setYaw(mc.player.getYaw() + MathHelper.clamp(yd * k, -lim, lim));
-            mc.player.setPitch(MathHelper.clamp(mc.player.getPitch() + MathHelper.clamp(pd * k, -lim, lim), -90f, 90f));
-        }
         float yaw = mc.player.getYaw(), pitch = mc.player.getPitch();
-        if (d.aimOn && target != null && haveLast && mc.currentScreen == null && !Freecam.active) {
+        if (d.aimOn && !d.kaOn && target != null && haveLast && mc.currentScreen == null && !Freecam.active) {
             float dy = MathHelper.wrapDegrees(yaw - lastYaw), dp = pitch - lastPitch;
             if (Math.abs(dy) > 0.02f || Math.abs(dp) > 0.02f) {
                 float[] a = angles(mc.player.getEyePos(), aimPoint(mc, target));

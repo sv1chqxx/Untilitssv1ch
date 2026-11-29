@@ -22,3 +22,12 @@
 - Обычный ClickGUI уменьшен до компактной панели 500×340 с узкой боковой навигацией и карточками в две колонки.
 - В настройках KillAura добавлен отдельный переключаемый модуль NeuroAura; он управляет обучаемым прогнозом движения, а KillAura остаётся отдельным переключателем.
 - Возвращены отдельные настройки ударов через стены и нескольких целей.
+
+## KillAura stability pass — 2026-11-29
+- Target selection now keeps the current target until it is no longer valid, instead of selecting the top candidate every tick and rapidly hopping between nearby players.
+- Aim rotation now runs once per game tick with a configurable angular step, rather than applying a large correction every rendered frame. NeuroAura prediction is blended in with a strict lead cap.
+- Added an attack-rate guard based on the player's attack-speed attribute so `zeroAttack` cannot make KillAura send repeated attacks every tick. Optional critical-only mode is available.
+- KillAura defaults to 360° target search and has a compact per-module settings page. Right-clicking KillAura, NeuroAura, AimAssist, or TriggerBot opens that module's settings.
+- The old wall-hit option is disabled and removed from the settings page. The client also caps KillAura at 3 blocks: multiplayer servers validate visibility and attack reach themselves, so a client-side toggle cannot reliably make attacks pass through blocks or extend server reach.
+- Rotation remains visible on the player's camera. Silent/hidden rotation and packet spoofing were not added.
+- Build status is unchanged: source archive only; no Gradle build or in-game test was available in this environment.

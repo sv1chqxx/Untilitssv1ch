@@ -20,6 +20,7 @@ public final class SecretScreen extends UiScreen {
     private int dragHud;   // 0 нет, 1 System, 2 Keybinds
     private int offX, offY;
     private TextBox friendBox, searchBox;
+    private String combatSettings;
 
     public SecretScreen() { super("Скрытое меню"); }
 
@@ -33,7 +34,8 @@ public final class SecretScreen extends UiScreen {
         String keepSearch = searchBox == null ? null : searchBox.text;
         items.clear();
         Cfg.Data d = Cfg.D;
-        for (int cs : GROUPS[tab]) sect(cs, d, keepFriend, keepSearch);
+        if (tab == 1 && combatSettings != null) buildCombatSettings(d);
+        else for (int cs : GROUPS[tab]) sect(cs, d, keepFriend, keepSearch);
         layoutPanel(420, 320);
         relayoutItems();
     }
@@ -126,33 +128,12 @@ public final class SecretScreen extends UiScreen {
                 items.add(feat("hbMobs", "Hitbox: и мобы"));
             }
             case 7 -> {
-                items.add(new Section("KILLAURA"));
+                items.add(new Section("БОЕВЫЕ МОДУЛИ"));
+                items.add(new Hint("ЛКМ — включить. ПКМ — открыть настройки модуля."));
                 items.add(feat("kaOn", "KillAura"));
-                items.add(new Section("NEURO MODULE"));
-                items.add(feat("neuroAura", "NeuroAura — адаптивный прогноз движения"));
-                items.add(new Slider("Радиус поиска", 2, 6, 1, " бл.", () -> d.kaRange, v -> d.kaRange = v));
-                items.add(new Toggle("Удары через стены", () -> d.kaWalls, v -> d.kaWalls = v));
-                items.add(new Slider("Угол поиска", 30, 180, 15, "°", () -> d.kaFov, v -> d.kaFov = v));
-                items.add(new Toggle("Плавная доводка камеры", () -> d.kaRotate, v -> d.kaRotate = v));
-                items.add(new Toggle("Пропускать цель со щитом", () -> d.skipShield, v -> d.skipShield = v));
-                items.add(new Cycle("Приоритет цели", () -> Aim.KA_PRIO[d.kaPrio], () -> d.kaPrio = (d.kaPrio + 1) % Aim.KA_PRIO.length));
-                items.add(new Toggle("Игроки", () -> d.kaPlayers, v -> d.kaPlayers = v));
-                items.add(new Toggle("Враждебные мобы", () -> d.kaHostile, v -> d.kaHostile = v));
-                items.add(new Toggle("Животные", () -> d.kaAnimals, v -> d.kaAnimals = v));
-                items.add(new Section("AimAssist — помогает, пока ты двигаешь мышь"));
+                items.add(feat("neuroAura", "NeuroAura"));
                 items.add(feat("aimOn", "AimAssist"));
-                items.add(new Slider("Дистанция", 1, 6, 1, " бл.", () -> d.aimDist, v -> d.aimDist = v));
-                items.add(new Slider("FOV", 10, 180, 10, "°", () -> d.aimFov, v -> d.aimFov = v));
-                items.add(new Slider("Сила", 10, 100, 10, "%", () -> d.aimStrength, v -> d.aimStrength = v));
-                items.add(new Toggle("Игроки", () -> d.aimPlayers, v -> d.aimPlayers = v));
-                items.add(new Toggle("Мобы", () -> d.aimMobs, v -> d.aimMobs = v));
-                items.add(new Toggle("По вертикали", () -> d.aimVert, v -> d.aimVert = v));
-                items.add(new Section("TriggerBot — удар, когда прицел на цели"));
                 items.add(feat("trigOn", "TriggerBot"));
-                items.add(new Slider("Дистанция", 1, 6, 1, " бл.", () -> d.trigDist, v -> d.trigDist = v));
-                items.add(new Toggle("Только криты", () -> d.trigCrit, v -> d.trigCrit = v));
-                items.add(new Toggle("Игроки", () -> d.trigPlayers, v -> d.trigPlayers = v));
-                items.add(new Toggle("Мобы", () -> d.trigMobs, v -> d.trigMobs = v));
             }
             default -> {
                 items.add(new Section("Unhook — СКМ по пункту и клавиша: выкл. читы и прячет кнопку меню"));
@@ -165,6 +146,47 @@ public final class SecretScreen extends UiScreen {
                 items.add(new Section("Hud — панель System (перетащи мышью)"));
                 items.add(feat("sysHud", "System HUD (FPS / MS / TPS)"));
                 items.add(feat("kbHud", "Таблица биндов (ср. кнопка по функции в меню)"));
+            }
+        }
+    }
+
+    private void buildCombatSettings(Cfg.Data d) {
+        items.add(new Section("НАСТРОЙКИ МОДУЛЯ"));
+        items.add(new Button("← Назад к модулям", () -> { combatSettings = null; init(); }));
+        switch (combatSettings) {
+            case "kaOn" -> {
+                items.add(feat("kaOn", "KillAura"));
+                items.add(new Slider("Дальность (ванильный reach)", 2, 3, 1, " бл.", () -> d.kaRange, v -> d.kaRange = v));
+                items.add(new Slider("FOV поиска", 30, 360, 15, "°", () -> d.kaFov, v -> d.kaFov = v));
+                items.add(new Slider("Скорость доводки", 1, 8, 1, "°/тик", () -> d.kaSpeed, v -> d.kaSpeed = v));
+                items.add(new Cycle("Режим ударов", () -> d.kaCritOnly ? "Только криты" : "Обычные", () -> d.kaCritOnly = !d.kaCritOnly));
+                items.add(new Toggle("Плавное видимое наведение", () -> d.kaRotate, v -> d.kaRotate = v));
+                items.add(new Toggle("Пропускать цели со щитом", () -> d.skipShield, v -> d.skipShield = v));
+                items.add(new Hint("Цель удерживается, пока остаётся видимой и в радиусе."));
+            }
+            case "neuroAura" -> {
+                items.add(feat("neuroAura", "NeuroAura"));
+                items.add(new Hint("Небольшой прогноз движения текущей цели для более плавной доводки."));
+            }
+            case "aimOn" -> {
+                items.add(feat("aimOn", "AimAssist"));
+                items.add(new Slider("Дистанция", 1, 6, 1, " бл.", () -> d.aimDist, v -> d.aimDist = v));
+                items.add(new Slider("FOV", 10, 180, 10, "°", () -> d.aimFov, v -> d.aimFov = v));
+                items.add(new Slider("Сила", 10, 100, 10, "%", () -> d.aimStrength, v -> d.aimStrength = v));
+                items.add(new Toggle("Игроки", () -> d.aimPlayers, v -> d.aimPlayers = v));
+                items.add(new Toggle("Мобы", () -> d.aimMobs, v -> d.aimMobs = v));
+                items.add(new Toggle("По вертикали", () -> d.aimVert, v -> d.aimVert = v));
+            }
+            case "trigOn" -> {
+                items.add(feat("trigOn", "TriggerBot"));
+                items.add(new Slider("Дистанция", 1, 6, 1, " бл.", () -> d.trigDist, v -> d.trigDist = v));
+                items.add(new Toggle("Только криты", () -> d.trigCrit, v -> d.trigCrit = v));
+                items.add(new Toggle("Игроки", () -> d.trigPlayers, v -> d.trigPlayers = v));
+                items.add(new Toggle("Мобы", () -> d.trigMobs, v -> d.trigMobs = v));
+            }
+            default -> {
+                combatSettings = null;
+                items.add(new Hint("Модуль не найден."));
             }
         }
     }
@@ -249,8 +271,22 @@ public final class SecretScreen extends UiScreen {
             int x = px + 16;
             for (int i = 0; i < TABS.length; i++) {
                 int w = Gfx.tw(TABS[i]) + 10;
-                if (mx >= x && mx < x + w) { if (tab != i) { tab = i; scroll = 0; init(); } return true; }
+                if (mx >= x && mx < x + w) { if (tab != i) { tab = i; combatSettings = null; scroll = 0; init(); } return true; }
                 x += w + 4;
+            }
+        }
+        if (click.button() == 1 && tab == 1 && combatSettings == null
+                && my >= py + 54 && my < py + ph - 8) {
+            for (Item it : items) {
+                if (it.hit(mx, my) && it instanceof Toggle toggle) {
+                    if ("kaOn".equals(toggle.id) || "neuroAura".equals(toggle.id)
+                            || "aimOn".equals(toggle.id) || "trigOn".equals(toggle.id)) {
+                        combatSettings = toggle.id;
+                        scroll = 0;
+                        init();
+                        return true;
+                    }
+                }
             }
         }
         if (my >= py + 54 && my < py + ph - 8 && super.mouseClicked(click, doubled)) return true;

@@ -12,7 +12,7 @@ jobs:
         with: { dotnet-version: '8.0.x' }
       - name: Bundle mod jar
         shell: bash
-        run: cp dist/untilits-1.0.0.jar launcher/Resources/untilits.jar
+        run: mkdir -p launcher/Resources && cp dist/untilits-1.0.0.jar launcher/Resources/untilits.jar
       - name: Publish
         run: dotnet publish launcher/UntilitsLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out
       - uses: actions/upload-artifact@v4

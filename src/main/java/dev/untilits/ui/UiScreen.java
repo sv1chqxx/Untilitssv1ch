@@ -152,6 +152,12 @@ abstract class UiScreen extends Screen {
         }
     }
 
+    static final class Hint extends Item {
+        final String t;
+        Hint(String t) { this.t = t; h = 14; }
+        void draw(DrawContext c, int mx, int my) { Gfx.text(c, t, x, y + 3, 0x66FFFFFF); }
+    }
+
     static final class Section extends Item {
         final String t;
         Section(String t) { this.t = t; h = 11; }

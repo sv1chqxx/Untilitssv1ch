@@ -12,7 +12,7 @@ namespace UntilitsLauncher;
 /// <summary>Скачивает Minecraft 1.21.11, Fabric, Fabric API, Java 21, кладёт мод untilits и запускает игру (офлайн-ник).</summary>
 public sealed class Installer
 {
-    const string McVersion = "1.21.11";
+    readonly string McVersion;
     readonly Settings cfg;
     readonly Action<string> log;
     readonly IProgress<(string, double)> prog;
@@ -26,7 +26,7 @@ public sealed class Installer
         return h;
     }
 
-    public Installer(Settings cfg, Action<string> log, IProgress<(string, double)> prog) { this.cfg = cfg; this.log = log; this.prog = prog; }
+    public Installer(Settings cfg, Action<string> log, IProgress<(string, double)> prog) { this.cfg = cfg; this.log = log; this.prog = prog; McVersion = cfg.Version; }
 
     string P(params string[] parts) => Path.Combine(new[] { root }.Concat(parts).ToArray());
 
@@ -90,16 +90,31 @@ public sealed class Installer
     async Task<Process> PrepareAndLaunchAsync()
     {
         Directory.CreateDirectory(root);
-        prog.Report(("Получаем список версий…", 2));
-        var manifest = await GetJson("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json");
-        string vUrl = manifest["versions"].AsArray().First(v => (string)v["id"] == McVersion)["url"].ToString();
-        var vanilla = await GetJson(vUrl);
-
-        prog.Report(("Получаем Fabric…", 4));
-        var loaders = await GetJson($"https://meta.fabricmc.net/v2/versions/loader/{McVersion}");
-        string loader = loaders.AsArray().First(l => (bool)l["loader"]["stable"])["loader"]["version"].ToString();
-        var fabric = await GetJson($"https://meta.fabricmc.net/v2/versions/loader/{McVersion}/{loader}/profile/json");
-        log($"Minecraft {McVersion}, Fabric Loader {loader}");
+        string vdir = P("versions", McVersion);
+        string vanillaFile = Path.Combine(vdir, "vanilla.json"), fabricFile = Path.Combine(vdir, "fabric.json"), okFile = Path.Combine(vdir, "ready.ok");
+        bool ready = File.Exists(okFile) && File.Exists(vanillaFile) && File.Exists(fabricFile);
+        JsonNode vanilla, fabric;
+        if (ready)
+        {
+            log("Версия уже установлена, быстрый запуск");
+            vanilla = JsonNode.Parse(File.ReadAllText(vanillaFile));
+            fabric = JsonNode.Parse(File.ReadAllText(fabricFile));
+        }
+        else
+        {
+            prog.Report(("Получаем список версий…", 2));
+            var manifest = await GetJson("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json");
+            var entry = manifest["versions"].AsArray().FirstOrDefault(v => (string)v["id"] == McVersion) ?? throw new Exception("Версия не найдена: " + McVersion);
+            vanilla = await GetJson(entry["url"].ToString());
+            prog.Report(("Получаем Fabric…", 4));
+            var loaders = await GetJson($"https://meta.fabricmc.net/v2/versions/loader/{McVersion}");
+            string loader = loaders.AsArray().FirstOrDefault(l => (bool)l["loader"]["stable"])?["loader"]["version"].ToString() ?? throw new Exception("Fabric недоступен для " + McVersion);
+            fabric = await GetJson($"https://meta.fabricmc.net/v2/versions/loader/{McVersion}/{loader}/profile/json");
+            Directory.CreateDirectory(vdir);
+            File.WriteAllText(vanillaFile, vanilla.ToJsonString());
+            File.WriteAllText(fabricFile, fabric.ToJsonString());
+            log($"Minecraft {McVersion}, Fabric Loader {loader}");
+        }
 
         string javaExe = await EnsureJava();
 
@@ -107,7 +122,7 @@ public sealed class Installer
         prog.Report(("Клиент Minecraft…", 12));
         string clientJar = P("versions", McVersion, McVersion + ".jar");
         var cl = vanilla["downloads"]["client"];
-        await Download((string)cl["url"], clientJar, (string)cl["sha1"]);
+        if (!ready) await Download((string)cl["url"], clientJar, (string)cl["sha1"]);
 
         // библиотеки
         var libs = new List<(string name, string path, string url, string sha1)>();
@@ -134,7 +149,7 @@ public sealed class Installer
             uniq[key] = l;
         }
         int done = 0, total = uniq.Count;
-        await Parallel.ForEachAsync(uniq.Values, new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (l, _) =>
+        if (!ready) await Parallel.ForEachAsync(uniq.Values, new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (l, _) =>
         {
             await Download(l.url, P("libraries", l.path), l.sha1);
             int d = Interlocked.Increment(ref done);
@@ -145,11 +160,11 @@ public sealed class Installer
         prog.Report(("Ресурсы игры…", 40));
         string assetId = (string)vanilla["assetIndex"]["id"];
         string indexPath = P("assets", "indexes", assetId + ".json");
-        await Download((string)vanilla["assetIndex"]["url"], indexPath, (string)vanilla["assetIndex"]["sha1"]);
+        if (!ready) await Download((string)vanilla["assetIndex"]["url"], indexPath, (string)vanilla["assetIndex"]["sha1"]);
         var index = JsonNode.Parse(File.ReadAllText(indexPath));
         var objects = index["objects"].AsObject().Select(kv => (string)kv.Value["hash"]).Distinct().ToList();
         int ad = 0;
-        await Parallel.ForEachAsync(objects, new ParallelOptions { MaxDegreeOfParallelism = 16 }, async (hash, _) =>
+        if (!ready) await Parallel.ForEachAsync(objects, new ParallelOptions { MaxDegreeOfParallelism = 16 }, async (hash, _) =>
         {
             string h2 = hash.Substring(0, 2);
             await Download($"https://resources.download.minecraft.net/{h2}/{hash}", P("assets", "objects", h2, hash), hash);
@@ -157,18 +172,22 @@ public sealed class Installer
             if (d % 50 == 0 || d == objects.Count) prog.Report(($"Ресурсы {d}/{objects.Count}", 40 + 45.0 * d / objects.Count));
         });
 
+        if (!ready) File.WriteAllText(okFile, DateTime.UtcNow.ToString("O"));
+
         // моды
         prog.Report(("Моды…", 87));
         string mods = P("game", "mods");
         Directory.CreateDirectory(mods);
+        if (McVersion != "1.21.11") try { File.Delete(Path.Combine(mods, "untilits.jar")); } catch { }
         await EnsureFabricApi(mods);
+        if (McVersion == "1.21.11")
         using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("untilits.jar"))
         {
             if (res == null) throw new Exception("Мод untilits не найден внутри лаунчера");
             await using var fs = File.Create(Path.Combine(mods, "untilits.jar"));
             await res.CopyToAsync(fs);
         }
-        log("Мод untilits установлен");
+        if (McVersion == "1.21.11") log("Мод untilits установлен"); else log("Мод untilits собран под 1.21.11 и для этой версии не ставится");
 
         // запуск
         prog.Report(("Запуск…", 95));
@@ -208,6 +227,7 @@ public sealed class Installer
         args.AddRange(Expand(vanilla["arguments"]["game"], vars));
         args.AddRange(Expand(fabric["arguments"]?["game"], vars));
         if (cfg.Fullscreen) args.Add("--fullscreen");
+        if (!string.IsNullOrWhiteSpace(cfg.ExtraJvm)) args.InsertRange(2, cfg.ExtraJvm.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
         var psi = new ProcessStartInfo(javaExe) { WorkingDirectory = gameDir, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
         foreach (var a in args) psi.ArgumentList.Add(a);

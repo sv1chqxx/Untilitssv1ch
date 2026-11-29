@@ -10,6 +10,8 @@ public sealed class Settings
     public bool Optimized { get; set; } = true;
     public bool Fullscreen { get; set; }
     public bool CloseAfter { get; set; }
+    public string Version { get; set; } = "1.21.11";
+    public string ExtraJvm { get; set; } = "";
 
     public static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".untilits");
     static string FilePath => Path.Combine(Root, "launcher.json");

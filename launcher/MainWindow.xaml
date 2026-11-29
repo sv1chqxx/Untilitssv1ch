@@ -13,7 +13,7 @@
     <SolidColorBrush x:Key="Fg" Color="#F4F4F6"/>
     <SolidColorBrush x:Key="Dim" Color="#8C8C96"/>
     <SolidColorBrush x:Key="Line" Color="#26FFFFFF"/>
-    <SolidColorBrush x:Key="Card" Color="#12FFFFFF"/>
+    <SolidColorBrush x:Key="CardBg" Color="#12FFFFFF"/>
     <Style x:Key="Nav" TargetType="Button">
       <Setter Property="Foreground" Value="{StaticResource Dim}"/><Setter Property="FontSize" Value="15"/>
       <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,2"/><Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -49,7 +49,7 @@
       <Setter Property="BorderBrush" Value="#33FFFFFF"/><Setter Property="Padding" Value="10,8"/><Setter Property="FontSize" Value="14"/>
     </Style>
     <Style x:Key="Card" TargetType="Border">
-      <Setter Property="Background" Value="{StaticResource Card}"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+      <Setter Property="Background" Value="{StaticResource CardBg}"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/>
       <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="18"/>
     </Style>
   </Window.Resources>

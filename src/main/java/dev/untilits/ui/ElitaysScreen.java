@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Меню elitays: чёрный Liquid Glass, категории слева, поиск, карточки функций, правая панель.
+ * Меню untilits: чёрный Liquid Glass, категории слева, поиск, карточки функций, правая панель.
  * Все анимации считаются от реального времени (exp-сглаживание), не от FPS.
  */
 public final class ElitaysScreen extends UiScreen {
@@ -45,7 +45,7 @@ public final class ElitaysScreen extends UiScreen {
     private int contentH;
     private Item activeDrag;
 
-    public ElitaysScreen() { super("elitays"); build(); }
+    public ElitaysScreen() { super("untilits"); build(); }
 
     // ============================================================ карточки
 
@@ -231,7 +231,7 @@ public final class ElitaysScreen extends UiScreen {
         c.getMatrices().pushMatrix();
         c.getMatrices().translate(px + 22, py + 14);
         c.getMatrices().scale(1.7f, 1.7f);
-        Gfx.shadow(c, "elitays", 0, 0, 0xFFFFFFFF);
+        Gfx.shadow(c, "untilits", 0, 0, 0xFFFFFFFF);
         c.getMatrices().popMatrix();
         // выбор категории: плавная «таблетка»
         int ix = px + 10, iw = 122, top = py + 56, ih = 26, gap = 5;
@@ -255,8 +255,8 @@ public final class ElitaysScreen extends UiScreen {
         Gfx.round(c, ix, py2, iw, 34, 10, 0x14FFFFFF);
         Gfx.ring(c, ix, py2, iw, 34, 10, 0x30FFFFFF);
         Gfx.disc(c, ix + 17, py2 + 17, 9, 0x33FFFFFF);
-        Gfx.text(c, "e", ix + 15, py2 + 13, 0xFFFFFFFF);
-        Gfx.text(c, "elitays", ix + 32, py2 + 8, 0xFFFFFFFF);
+        Gfx.text(c, "u", ix + 15, py2 + 13, 0xFFFFFFFF);
+        Gfx.text(c, "untilits", ix + 32, py2 + 8, 0xFFFFFFFF);
         Gfx.text(c, "v2.7.6", ix + 32, py2 + 19, 0xFF8A8A94);
         boolean gh = mx >= ix + iw - 22 && mx < ix + iw - 4 && my >= py2 + 8 && my < py2 + 26;
         Gfx.ring(c, ix + iw - 20, py2 + 11, 12, 12, 6, gh ? 0xFFFFFFFF : 0x88FFFFFF);
@@ -332,7 +332,7 @@ public final class ElitaysScreen extends UiScreen {
         String a = String.valueOf(on); Gfx.text(c, a, x + w - 12 - Gfx.tw(a), y + 33, 0xFFFFFFFF);
         Gfx.text(c, "Всего модулей:", x + 12, y + 47, 0xFF8A8A94);
         String b = String.valueOf(cards.size()); Gfx.text(c, b, x + w - 12 - Gfx.tw(b), y + 47, 0xFFFFFFFF);
-        Gfx.text(c, "elitays — твой", x + 12, y + 66, 0xFFB8B8C2);
+        Gfx.text(c, "untilits — твой", x + 12, y + 66, 0xFFB8B8C2);
         Gfx.text(c, "клиент для Minecraft", x + 12, y + 77, 0xFFB8B8C2);
         // быстрые настройки
         int y2 = y + 104;
@@ -359,7 +359,7 @@ public final class ElitaysScreen extends UiScreen {
         c.fill(px + 148, y - 6, px + pw - 12, y - 5, 0x12FFFFFF);
         Gfx.text(c, "Minecraft 1.21.11", px + 150, y, 0xFF8A8A94);
         Gfx.text(c, "Fabric", px + 270, y, 0xFF8A8A94);
-        Gfx.text(c, "elitays", px + 330, y, 0xFFFFFFFF);
+        Gfx.text(c, "untilits", px + 330, y, 0xFFFFFFFF);
         Gfx.text(c, "P / Esc — закрыть", px + pw - 12 - Gfx.tw("P / Esc — закрыть"), y, 0xFF55555E);
     }
 

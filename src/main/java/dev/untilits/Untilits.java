@@ -23,14 +23,16 @@ public final class Untilits implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Cfg.load();
+        ModuleSync.apply();
 
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.untilits.menu", GLFW.GLFW_KEY_P,
                 CATEGORY));
 
 
+        HudExtra.register();
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
-            if (world.isClient()) CombatFx.onHit(entity);
+            if (world.isClient()) { CombatFx.onHit(entity); HudExtra.noteAttack(player, entity); }
             return net.minecraft.util.ActionResult.PASS;
         });
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) ->
@@ -48,6 +50,7 @@ public final class Untilits implements ClientModInitializer {
             Aim.tick(mc);
             Extras.tick(mc);
             HudModules.tick(mc);
+            HudExtra.tick(mc);
             DamageFx.tick(mc);
             ChestEsp.tick(mc);
             Binds.tick(mc);
@@ -84,6 +87,7 @@ public final class Untilits implements ClientModInitializer {
                     Aim.frame(mc);
                     Extras.render(ctx, mc);
                     HudModules.render(ctx, mc);
+                    HudExtra.render(ctx, mc);
                     PotionHud.render(ctx, mc);
                     VisualFx.renderRain(ctx, mc);
                     VisualFx.render(ctx, mc);

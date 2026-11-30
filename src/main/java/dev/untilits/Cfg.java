@@ -131,6 +131,8 @@ public final class Cfg {
         public boolean skipShield = true, kaOn, kaNeuro = true, kaPlayers = true, kaHostile = true, kaAnimals, kaWalls, kaRotate = true, kaCritOnly;
         public int kaMode, kaRange = 3, kaFov = 360, kaPrio, kaSpeed = 3;
         public boolean fullbright, bpsHud, clockHud, distHud, comboHud;
+        public boolean hungerBar = true, crossOn, toggleSprint, reachHud;
+        public int crossSize = 100, crossGap = 3;
 
         public String pass = "";
     }
@@ -205,6 +207,8 @@ public final class Cfg {
         D.armorWarnPct = clamp(D.armorWarnPct, 5, 50);
         D.wpMaxDist = clamp(D.wpMaxDist, 0, 5000);
         if (D.pass == null) D.pass = "";
+        D.crossSize = clamp(D.crossSize, 25, 200);
+        D.crossGap = clamp(D.crossGap, 0, 10);
     }
 
     public static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -217,6 +221,7 @@ public final class Cfg {
             Path f = file();
             Files.createDirectories(f.getParent());
             try (Writer w = Files.newBufferedWriter(f, StandardCharsets.UTF_8)) { GSON.toJson(D, w); }
+            ModuleSync.write();
         } catch (Throwable t) {
             System.err.println("[untilits] не удалось сохранить конфиг: " + t);
         }

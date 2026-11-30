@@ -80,6 +80,10 @@ public final class Features {
         reg("keys", "Клавиши", () -> Cfg.D.keys, v -> Cfg.D.keys = v);
         reg("armor", "Броня", () -> Cfg.D.armor, v -> Cfg.D.armor = v);
         reg("damageNumbers", "Цифры урона", () -> Cfg.D.damageNumbers, v -> Cfg.D.damageNumbers = v);
+        reg("hungerBar", "Hunger Bar", () -> Cfg.D.hungerBar, v -> Cfg.D.hungerBar = v);
+        reg("crossOn", "Crosshair", () -> Cfg.D.crossOn, v -> Cfg.D.crossOn = v);
+        reg("toggleSprint", "Toggle Sprint", () -> Cfg.D.toggleSprint, v -> Cfg.D.toggleSprint = v);
+        reg("reachHud", "Reach Display", () -> Cfg.D.reachHud, v -> Cfg.D.reachHud = v);
         reg("blood", "Кровь", () -> Cfg.D.blood, v -> Cfg.D.blood = v);
     }
 

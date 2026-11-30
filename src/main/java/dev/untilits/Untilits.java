@@ -1,6 +1,6 @@
 package dev.untilits;
 
-import dev.untilits.ui.MainScreen;
+import dev.untilits.ui.ElitaysScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -67,12 +67,12 @@ public final class Untilits implements ClientModInitializer {
                     && mc.currentScreen.getClass().getSimpleName().equals("SocialInteractionsScreen")) {
                 mc.setScreen(null);
             }
-            if (edge && mc.currentScreen == null && mc.world != null) mc.setScreen(new MainScreen());
+            if (edge && mc.currentScreen == null && mc.world != null) mc.setScreen(new ElitaysScreen());
             while (menuKey.wasPressed()) {
                 // P в ваниле открывает «Социальные взаимодействия» — перехватываем и их
                 boolean free = mc.currentScreen == null
                         || mc.currentScreen.getClass().getSimpleName().equals("SocialInteractionsScreen");
-                if (free) mc.setScreen(new MainScreen());
+                if (free) mc.setScreen(new ElitaysScreen());
             }
         });
 

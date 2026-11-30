@@ -1,299 +1,375 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Net.Http;
-using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Shapes;
+using UntilitsLauncher.Core;
 
 namespace UntilitsLauncher;
 
 public partial class MainWindow : Window
 {
-    readonly Settings cfg = Settings.Load();
-    bool busy;
-    List<string> versions = new() { "1.21.11", "1.21.10", "1.21.8", "1.21.4", "1.20.1" };
-    static readonly HttpClient http = MakeHttp();
-    string GameDir => System.IO.Path.Combine(Settings.Root, "game");
-    string ModsDir => System.IO.Path.Combine(GameDir, "mods");
+    static readonly string[] Versions = { "1.21.11", "1.21.10", "1.21.8", "1.21.4", "1.20.1" };
 
-    static HttpClient MakeHttp()
-    {
-        var h = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        h.DefaultRequestHeaders.UserAgent.ParseAdd("elitays-launcher/1.0");
-        return h;
-    }
-
-    static SolidColorBrush Br(string hex) => (SolidColorBrush)new BrushConverter().ConvertFromString(hex);
+    readonly Settings S = Settings.Load();
+    readonly ObservableCollection<ModuleVm> modules = new();
+    readonly ObservableCollection<ModHit> hits = new();
+    readonly ObservableCollection<InstalledMod> installed = new();
+    readonly ICollectionView moduleView;
+    string category = "Все";
+    Process game;
+    bool ready;
 
     public MainWindow()
     {
         InitializeComponent();
-        Nick.Text = cfg.Nick;
-        Ram.Value = Math.Clamp(cfg.RamGb, 2, 16);
-        Opt.IsChecked = cfg.Optimized;
-        Full.IsChecked = cfg.Fullscreen;
-        CloseAfter.IsChecked = cfg.CloseAfter;
-        ExtraJvm.Text = cfg.ExtraJvm;
-        RamLabel.Text = $"Память: {(int)Ram.Value} ГБ";
-        DrawStars();
-        SetNav("home");
-        UpdateSel();
-        BuildVersionUi();
-        Loaded += async (_, _) => { await LoadVersions(); await LoadLoader(); };
-    }
 
-    void DrawStars()
-    {
-        var r = new Random(7);
-        for (int i = 0; i < 70; i++)
+        foreach (var d in ModuleCatalog.All)
+            modules.Add(new ModuleVm(d, S.Modules.TryGetValue(d.Id, out var v) ? v : d.DefaultOn));
+        moduleView = CollectionViewSource.GetDefaultView(modules);
+        moduleView.Filter = FilterModule;
+        ModuleList.ItemsSource = moduleView;
+        ModResults.ItemsSource = hits;
+        InstalledList.ItemsSource = installed;
+
+        // версии
+        if (!Versions.Contains(S.Version)) S.Version = Versions[0];
+        foreach (var ver in Versions)
         {
-            double s = r.NextDouble() < 0.12 ? 2.4 : 1.2;
-            var e = new Ellipse { Width = s, Height = s, Fill = Brushes.White, Opacity = 0.15 + r.NextDouble() * 0.5 };
-            Canvas.SetLeft(e, r.NextDouble() * 1180); Canvas.SetTop(e, r.NextDouble() * 720);
-            Stars.Children.Add(e);
-        }
-    }
-
-    void TitleBar_Down(object s, MouseButtonEventArgs e) { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); }
-    void Min_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-    void Close_Click(object s, RoutedEventArgs e) => Close();
-    void Ram_Changed(object s, RoutedPropertyChangedEventArgs<double> e) { if (RamLabel != null) RamLabel.Text = $"Память: {(int)Ram.Value} ГБ"; }
-    void LogToggle_Click(object s, RoutedEventArgs e) => LogBox.Visibility = LogBox.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-
-    // ---------- навигация ----------
-    void Nav_Click(object s, RoutedEventArgs e) => SetNav((string)((Button)s).Tag);
-
-    void SetNav(string t)
-    {
-        PageHome.Visibility = t == "home" ? Visibility.Visible : Visibility.Collapsed;
-        PageVer.Visibility = t == "ver" ? Visibility.Visible : Visibility.Collapsed;
-        PageMods.Visibility = t == "mods" ? Visibility.Visible : Visibility.Collapsed;
-        PageSet.Visibility = t == "set" ? Visibility.Visible : Visibility.Collapsed;
-        PageAbout.Visibility = t == "about" ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var (b, tag) in new[] { (NavHome, "home"), (NavVer, "ver"), (NavMods, "mods"), (NavSet, "set"), (NavAbout, "about") })
-        {
-            bool on = tag == t;
-            b.Foreground = on ? Brushes.White : Br("#8C8C96");
-            if (b.Template.FindName("b", b) is Border bd) { bd.Background = on ? Br("#1FFFFFFF") : Brushes.Transparent; bd.BorderBrush = on ? Br("#55FFFFFF") : Brushes.Transparent; }
-        }
-        if (t == "mods" && ModList.Children.Count == 0) _ = SearchMods();
-    }
-
-    // ---------- версии ----------
-    bool Installed(string v) => File.Exists(System.IO.Path.Combine(Settings.Root, "versions", v, "ready.ok"));
-
-    void UpdateSel()
-    {
-        SelVer.Text = cfg.Version;
-        SelSub.Text = cfg.Version == "1.21.11" ? "Fabric · мод untilits" : "Fabric";
-        VerBtn.Content = $"▣  {cfg.Version}  ⌄";
-    }
-
-    async Task LoadLoader()
-    {
-        try
-        {
-            var arr = JsonNode.Parse(await http.GetStringAsync($"https://meta.fabricmc.net/v2/versions/loader/{cfg.Version}"))!.AsArray();
-            var l = arr.FirstOrDefault(x => (bool)x["loader"]!["stable"]!);
-            if (l != null) SelSub.Text = $"Fabric {l["loader"]!["version"]}" + (cfg.Version == "1.21.11" ? " · мод untilits" : "");
-        }
-        catch { }
-    }
-
-    async Task LoadVersions()
-    {
-        try
-        {
-            var arr = JsonNode.Parse(await http.GetStringAsync("https://meta.fabricmc.net/v2/versions/game"))!.AsArray();
-            var list = arr.Where(v => (bool)v["stable"]!).Select(v => v["version"]!.ToString()).Take(24).ToList();
-            if (!list.Contains("1.21.11")) list.Add("1.21.11");
-            if (!list.Contains(cfg.Version)) list.Add(cfg.Version);
-            versions = list;
-            BuildVersionUi();
-        }
-        catch { }
-    }
-
-    void Select(string v)
-    {
-        if (busy) return;
-        cfg.Version = v; cfg.Save();
-        UpdateSel(); BuildVersionUi(); VerPop.IsOpen = false;
-        _ = LoadLoader();
-    }
-
-    void BuildVersionUi()
-    {
-        CardsWrap.Children.Clear(); VerList.Children.Clear();
-        for (int i = 0; i < versions.Count; i++)
-        {
-            string v = versions[i];
-            CardsWrap.Children.Add(MakeCard(v, i == 0));
-            var b = new Button { Content = v + (Installed(v) ? "  ✓" : ""), Style = (Style)FindResource("Nav"), Padding = new Thickness(0) };
-            b.Click += (_, _) => Select(v);
-            VerList.Children.Add(b);
-        }
-    }
-
-    void VerBtn_Click(object s, RoutedEventArgs e) => VerPop.IsOpen = !VerPop.IsOpen;
-
-    UIElement MakeCard(string v, bool newest)
-    {
-        bool sel = v == cfg.Version;
-        string badge = v == "1.21.11" ? "Рекомендуем" : newest ? "Новая" : "Fabric";
-        var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        sp.Children.Add(new TextBlock { Text = v + (Installed(v) ? "  ✓" : ""), Foreground = Brushes.White, FontSize = 20, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
-        sp.Children.Add(new TextBlock { Text = badge, Foreground = Br(badge == "Рекомендуем" ? "#FFFFFF" : "#8C8C96"), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
-        var b = new Border
-        {
-            Width = 170, Height = 82, Margin = new Thickness(0, 0, 14, 14), CornerRadius = new CornerRadius(16), Cursor = Cursors.Hand, Child = sp,
-            Background = Br(sel ? "#26FFFFFF" : "#12FFFFFF"), BorderBrush = Br(sel ? "#CCFFFFFF" : "#26FFFFFF"), BorderThickness = new Thickness(sel ? 1.5 : 1)
-        };
-        b.MouseLeftButtonUp += (_, _) => Select(v);
-        return b;
-    }
-
-    // ---------- быстрый запуск ----------
-    void OpenFolder_Click(object s, RoutedEventArgs e)
-    {
-        try { Directory.CreateDirectory(GameDir); Process.Start(new ProcessStartInfo("explorer.exe", GameDir) { UseShellExecute = true }); } catch { }
-    }
-
-    async void CheckUpd_Click(object s, RoutedEventArgs e)
-    {
-        Status.Text = "Проверяем обновления…";
-        await LoadVersions(); await LoadLoader();
-        Status.Text = "Список версий и Fabric обновлены";
-    }
-
-    void DelVer_Click(object s, RoutedEventArgs e)
-    {
-        if (busy) return;
-        string dir = System.IO.Path.Combine(Settings.Root, "versions", cfg.Version);
-        if (!Directory.Exists(dir)) { Status.Text = "Эта версия не установлена"; return; }
-        if (MessageBox.Show($"Удалить установленную версию {cfg.Version}? Миры и моды останутся.", "elitays", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-        try { Directory.Delete(dir, true); Status.Text = "Версия удалена"; BuildVersionUi(); } catch (Exception ex) { Status.Text = "Не удалось удалить: " + ex.Message; }
-    }
-
-    // ---------- моды (Modrinth) ----------
-    void ModQuery_Key(object s, KeyEventArgs e) { if (e.Key == Key.Enter) _ = SearchMods(); }
-    void ModSearch_Click(object s, RoutedEventArgs e) => _ = SearchMods();
-    void ModInstalled_Click(object s, RoutedEventArgs e) => ShowInstalledMods();
-
-    UIElement ModRow(string title, string desc, string meta, string btnText, Func<Button, Task> action)
-    {
-        var g = new Grid { Margin = new Thickness(0, 0, 0, 10) };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var sp = new StackPanel();
-        sp.Children.Add(new TextBlock { Text = title, Foreground = Brushes.White, FontSize = 16, FontWeight = FontWeights.SemiBold });
-        sp.Children.Add(new TextBlock { Text = desc, Foreground = Br("#8C8C96"), FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxHeight = 34 });
-        if (meta != "") sp.Children.Add(new TextBlock { Text = meta, Foreground = Br("#6A6A74"), FontSize = 11, Margin = new Thickness(0, 2, 0, 0) });
-        g.Children.Add(sp);
-        var b = new Button { Content = btnText, Style = (Style)FindResource("Ghost"), Width = 130, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
-        b.Click += async (_, _) => { b.IsEnabled = false; try { await action(b); } finally { b.IsEnabled = true; } };
-        Grid.SetColumn(b, 1); g.Children.Add(b);
-        var card = new Border { Background = Br("#12FFFFFF"), BorderBrush = Br("#26FFFFFF"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(18, 12, 14, 12), Child = g, Margin = new Thickness(0, 0, 0, 10) };
-        return card;
-    }
-
-    async Task SearchMods()
-    {
-        ModList.Children.Clear();
-        ModsSub.Text = $"Modrinth · Minecraft {cfg.Version} · Fabric";
-        ModList.Children.Add(new TextBlock { Text = "Загрузка…", Foreground = Br("#8C8C96") });
-        try
-        {
-            string q = Uri.EscapeDataString(ModQuery.Text.Trim());
-            string facets = Uri.EscapeDataString($"[[\"project_type:mod\"],[\"categories:fabric\"],[\"versions:{cfg.Version}\"]]");
-            string url = $"https://api.modrinth.com/v2/search?query={q}&facets={facets}&limit=25" + (q == "" ? "&index=downloads" : "");
-            var hits = JsonNode.Parse(await http.GetStringAsync(url))!["hits"]!.AsArray();
-            ModList.Children.Clear();
-            if (hits.Count == 0) ModList.Children.Add(new TextBlock { Text = "Ничего не найдено", Foreground = Br("#8C8C96") });
-            foreach (var h in hits)
+            var rb = new RadioButton
             {
-                string id = h!["project_id"]!.ToString(), title = h["title"]!.ToString();
-                string meta = $"{(long)h["downloads"]!:N0} загрузок";
-                ModList.Children.Add(ModRow(title, h["description"]?.ToString() ?? "", meta, "Установить", b => InstallMod(id, title, b)));
-            }
+                Content = ver,
+                Tag = ver,
+                GroupName = "ver",
+                Style = (Style)FindResource("Chip"),
+                IsChecked = ver == S.Version
+            };
+            rb.Checked += Version_Checked;
+            VersionPanel.Children.Add(rb);
         }
-        catch (Exception ex) { ModList.Children.Clear(); ModList.Children.Add(new TextBlock { Text = "Ошибка: " + ex.Message, Foreground = Br("#FF8888") }); }
+
+        // поля настроек
+        NickBox.Text = S.Nick;
+        RamSlider.Value = Math.Clamp(S.RamGb, 1, 16);
+        ExtraJvmBox.Text = S.ExtraJvm;
+        GameDirBox.Text = S.GameDir;
+        ModsDirBox.Text = S.ModsDir;
+        FullscreenChk.IsChecked = S.Fullscreen;
+        CloseAfterChk.IsChecked = S.CloseAfter;
+        UntilitsChk.IsChecked = S.InstallUntilits;
+
+        ready = true;
+        RefreshAll();
     }
 
-    async Task InstallMod(string projectId, string title, Button b)
+    // ---------- окно ----------
+    void TitleBar_Down(object sender, MouseButtonEventArgs e)
     {
-        try
-        {
-            string vq = Uri.EscapeDataString($"[\"{cfg.Version}\"]"), lq = Uri.EscapeDataString("[\"fabric\"]");
-            var vers = JsonNode.Parse(await http.GetStringAsync($"https://api.modrinth.com/v2/project/{projectId}/version?game_versions={vq}&loaders={lq}"))!.AsArray();
-            if (vers.Count == 0) { b.Content = "Нет версии"; return; }
-            var files = vers[0]!["files"]!.AsArray();
-            var f = files.FirstOrDefault(x => (bool)x!["primary"]!) ?? files[0]!;
-            string name = f["filename"]!.ToString();
-            Directory.CreateDirectory(ModsDir);
-            var data = await http.GetByteArrayAsync(f["url"]!.ToString());
-            await File.WriteAllBytesAsync(System.IO.Path.Combine(ModsDir, System.IO.Path.GetFileName(name)), data);
-            b.Content = "Установлено ✓";
-            Status.Text = $"Мод {title} установлен";
-        }
-        catch (Exception ex) { b.Content = "Ошибка"; Status.Text = "Ошибка установки: " + ex.Message; }
+        if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+    }
+    void Min_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    void Nav_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        var tag = (string)((RadioButton)sender).Tag;
+        PagePlay.Visibility = tag == "Play" ? Visibility.Visible : Visibility.Collapsed;
+        PageModules.Visibility = tag == "Modules" ? Visibility.Visible : Visibility.Collapsed;
+        PageMods.Visibility = tag == "Mods" ? Visibility.Visible : Visibility.Collapsed;
+        PageSettings.Visibility = tag == "Settings" ? Visibility.Visible : Visibility.Collapsed;
+        if (tag == "Mods") RefreshInstalled();
     }
 
-    void ShowInstalledMods()
+    void RefreshAll()
     {
-        ModList.Children.Clear();
-        ModsSub.Text = "Установленные моды (папка mods)";
-        if (!Directory.Exists(ModsDir)) { ModList.Children.Add(new TextBlock { Text = "Пока пусто", Foreground = Br("#8C8C96") }); return; }
-        foreach (var f in Directory.GetFiles(ModsDir, "*.jar").OrderBy(x => x))
+        SideNick.Text = S.Nick;
+        SideVer.Text = "Fabric " + S.Version;
+        PathsInfo.Text = $"Папка игры: {S.GameDir}\nПапка модов: {S.EffectiveModsDir}";
+        EffInfo.Text = "Сейчас используется: " + S.EffectiveModsDir;
+        RamLabel.Text = $"ПАМЯТЬ: {S.RamGb} ГБ";
+        UpdateModuleCount();
+        RefreshInstalled();
+    }
+
+    // ---------- лог ----------
+    void AddLog(string line)
+    {
+        Dispatcher.Invoke(() =>
         {
-            string file = f;
-            ModList.Children.Add(ModRow(System.IO.Path.GetFileName(file), "", $"{new FileInfo(file).Length / 1024} КБ", "Удалить", b =>
-            {
-                try { File.Delete(file); b.Content = "Удалено"; } catch (Exception ex) { b.Content = "Ошибка"; Status.Text = ex.Message; }
-                return Task.CompletedTask;
-            }));
-        }
-        if (ModList.Children.Count == 0) ModList.Children.Add(new TextBlock { Text = "Пока пусто", Foreground = Br("#8C8C96") });
+            LogBox.AppendText(line + "\n");
+            LogBox.ScrollToEnd();
+            StatusText.Text = line.Length > 90 ? line[..90] + "…" : line;
+        });
+    }
+
+    void SetProgress(double v, string text)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            Prog.Value = v;
+            StatusText.Text = text;
+        });
+    }
+
+    // ---------- версия ----------
+    void Version_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        S.Version = (string)((RadioButton)sender).Tag;
+        S.Save();
+        RefreshAll();
     }
 
     // ---------- запуск ----------
-    void AddLog(string line)
+    async void Play_Click(object sender, RoutedEventArgs e)
     {
-        Dispatcher.Invoke(() => { Log.AppendText(line + "\n"); Log.ScrollToEnd(); });
-    }
-
-    async void Play_Click(object s, RoutedEventArgs e)
-    {
-        if (busy) return;
-        string nick = new string(Nick.Text.Trim().Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray());
-        if (nick.Length < 3) { MessageBox.Show("Ник: от 3 до 16 символов, буквы, цифры и _"); return; }
-        cfg.Nick = nick; cfg.RamGb = (int)Ram.Value; cfg.Optimized = Opt.IsChecked == true;
-        cfg.Fullscreen = Full.IsChecked == true; cfg.CloseAfter = CloseAfter.IsChecked == true;
-        cfg.ExtraJvm = ExtraJvm.Text.Trim();
-        cfg.Save();
-
-        busy = true; Play.IsEnabled = false; Log.Clear();
-        var progress = new Progress<(string, double)>(p => { Status.Text = p.Item1; if (p.Item2 >= 0) Bar.Value = p.Item2; });
+        if (game is { HasExited: false }) return;
+        ApplySettingsFromUi();
+        if (!Regex.IsMatch(S.Nick, "^[A-Za-z0-9_]{3,16}$"))
+        {
+            StatusText.Text = "Ник: от 3 до 16 символов, буквы, цифры и _";
+            return;
+        }
+        S.Save();
+        PlayBtn.IsEnabled = false;
+        Prog.Value = 0;
+        LogBox.Clear();
         try
         {
-            var installer = new Installer(cfg, AddLog, progress);
-            var proc = await Task.Run(() => installer.PrepareAndLaunch());
-            Status.Text = "Игра запущена";
-            Bar.Value = 100;
-            BuildVersionUi();
-            if (cfg.CloseAfter) { Close(); return; }
-            _ = Task.Run(async () => { await proc.WaitForExitAsync(); Dispatcher.Invoke(() => { Status.Text = $"Игра закрыта (код {proc.ExitCode})"; Play.IsEnabled = true; busy = false; }); });
-            return;
+            var inst = new Installer(S, AddLog, SetProgress);
+            var p = await Task.Run(() => inst.PrepareAndLaunch(CancellationToken.None));
+            game = p;
+            p.OutputDataReceived += (_, a) => { if (a.Data != null) AddLog(a.Data); };
+            p.ErrorDataReceived += (_, a) => { if (a.Data != null) AddLog(a.Data); };
+            p.EnableRaisingEvents = true;
+            p.Exited += (_, _) => Dispatcher.Invoke(() =>
+            {
+                AddLog($"Игра закрыта (код {p.ExitCode})");
+                PlayBtn.Content = "ИГРАТЬ";
+                PlayBtn.IsEnabled = true;
+                Prog.Value = 0;
+            });
+            p.BeginOutputReadLine();
+            p.BeginErrorReadLine();
+            PlayBtn.Content = "ИГРА ЗАПУЩЕНА";
+            if (S.CloseAfter) Close();
         }
         catch (Exception ex)
         {
             AddLog("ОШИБКА: " + ex.Message);
-            Status.Text = "Ошибка, см. журнал";
-            LogBox.Visibility = Visibility.Visible;
+            StatusText.Text = "Ошибка, см. журнал";
+            PlayBtn.IsEnabled = true;
         }
-        busy = false; Play.IsEnabled = true;
+    }
+
+    // ---------- модули ----------
+    bool FilterModule(object o)
+    {
+        var m = (ModuleVm)o;
+        if (category != "Все" && m.Category != category) return false;
+        var q = ModuleSearch?.Text?.Trim();
+        return string.IsNullOrEmpty(q) || m.Name.Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    void ModuleSearch_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (!ready) return;
+        moduleView.Refresh();
+    }
+
+    void Cat_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        category = (string)((RadioButton)sender).Tag;
+        moduleView.Refresh();
+    }
+
+    void SaveModules()
+    {
+        foreach (var m in modules) S.Modules[m.Id] = m.IsOn;
+        S.Save();
+        S.SaveModulesFile();
+        UpdateModuleCount();
+    }
+
+    void UpdateModuleCount()
+    {
+        ModuleCount.Text = $"Включено {modules.Count(m => m.IsOn)} из {modules.Count}";
+    }
+
+    void Module_Click(object sender, RoutedEventArgs e)
+    {
+        var vm = (ModuleVm)((FrameworkElement)sender).DataContext;
+        vm.IsOn = !vm.IsOn;
+        SaveModules();
+    }
+
+    void AllOn_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var m in modules) m.IsOn = true;
+        SaveModules();
+    }
+
+    void AllOff_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var m in modules) m.IsOn = false;
+        SaveModules();
+    }
+
+    void ModDefaults_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var m in modules) m.IsOn = m.Def.DefaultOn;
+        SaveModules();
+    }
+
+    // ---------- моды (Modrinth) ----------
+    void ModQuery_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) ModSearch_Click(sender, e);
+    }
+
+    async void ModSearch_Click(object sender, RoutedEventArgs e)
+    {
+        ModStatus.Text = "Загрузка…";
+        try
+        {
+            var inst = new Installer(S, AddLog, (_, _) => { });
+            var r = await inst.SearchMods(ModQuery.Text, S.Version, CancellationToken.None);
+            hits.Clear();
+            foreach (var h in r) hits.Add(h);
+            ModStatus.Text = r.Count == 0
+                ? "Ничего не найдено"
+                : $"Modrinth · Minecraft {S.Version} · Fabric";
+        }
+        catch (Exception ex)
+        {
+            ModStatus.Text = "Ошибка: " + ex.Message;
+        }
+    }
+
+    async void ModInstall_Click(object sender, RoutedEventArgs e)
+    {
+        var btn = (Button)sender;
+        var hit = (ModHit)btn.DataContext;
+        btn.IsEnabled = false;
+        btn.Content = "Загрузка…";
+        try
+        {
+            var inst = new Installer(S, AddLog, (_, _) => { });
+            await inst.InstallMod(hit.Id, CancellationToken.None);
+            btn.Content = "Установлено ✓";
+            ModStatus.Text = $"Мод {hit.Title} установлен";
+            RefreshInstalled();
+        }
+        catch (Exception ex)
+        {
+            btn.Content = "Установить";
+            btn.IsEnabled = true;
+            ModStatus.Text = "Ошибка установки: " + ex.Message;
+        }
+    }
+
+    void RefreshInstalled()
+    {
+        installed.Clear();
+        var dir = S.EffectiveModsDir;
+        if (Directory.Exists(dir))
+        {
+            foreach (var f in Directory.GetFiles(dir, "*.jar").OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+                installed.Add(new InstalledMod(Path.GetFileName(f), $"{new FileInfo(f).Length / 1024} КБ", f));
+        }
+        InstalledTitle.Text = $"Установленные ({installed.Count})";
+    }
+
+    void ModDelete_Click(object sender, RoutedEventArgs e)
+    {
+        var m = (InstalledMod)((FrameworkElement)sender).DataContext;
+        try { File.Delete(m.Path); }
+        catch (Exception ex) { ModStatus.Text = "Не удалось удалить: " + ex.Message; }
+        RefreshInstalled();
+    }
+
+    // ---------- папки и настройки ----------
+    void ApplySettingsFromUi()
+    {
+        S.Nick = NickBox.Text.Trim();
+        S.RamGb = (int)RamSlider.Value;
+        S.ExtraJvm = ExtraJvmBox.Text.Trim();
+        var gd = GameDirBox.Text.Trim();
+        S.GameDir = string.IsNullOrEmpty(gd) ? Settings.DefaultGameDir : gd;
+        S.ModsDir = ModsDirBox.Text.Trim();
+        S.Fullscreen = FullscreenChk.IsChecked == true;
+        S.CloseAfter = CloseAfterChk.IsChecked == true;
+        S.InstallUntilits = UntilitsChk.IsChecked == true;
+    }
+
+    void Setting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        ApplySettingsFromUi();
+        S.Save();
+        RefreshAll();
+    }
+
+    void Paths_LostFocus(object sender, RoutedEventArgs e) => Setting_Changed(sender, e);
+
+    void Ram_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!ready) return;
+        S.RamGb = (int)RamSlider.Value;
+        RamLabel.Text = $"ПАМЯТЬ: {S.RamGb} ГБ";
+        S.Save();
+    }
+
+    static string PickFolder(Window owner, string title, string initial)
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = title };
+        if (!string.IsNullOrWhiteSpace(initial) && Directory.Exists(initial)) dlg.InitialDirectory = initial;
+        return dlg.ShowDialog(owner) == true ? dlg.FolderName : null;
+    }
+
+    void PickGameDir_Click(object sender, RoutedEventArgs e)
+    {
+        var p = PickFolder(this, "Папка Minecraft (куда скачивать игру)", S.GameDir);
+        if (p == null) return;
+        GameDirBox.Text = p;
+        Setting_Changed(sender, e);
+    }
+
+    void PickModsDir_Click(object sender, RoutedEventArgs e)
+    {
+        var p = PickFolder(this, "Папка модов", S.EffectiveModsDir);
+        if (p == null) return;
+        ModsDirBox.Text = p;
+        Setting_Changed(sender, e);
+    }
+
+    void ResetModsDir_Click(object sender, RoutedEventArgs e)
+    {
+        ModsDirBox.Text = "";
+        Setting_Changed(sender, e);
+    }
+
+    void OpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var tag = (string)((FrameworkElement)sender).Tag;
+        var dir = tag == "mods" ? S.EffectiveModsDir : S.GameDir;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            Process.Start(new ProcessStartInfo("explorer.exe", "\"" + dir + "\"") { UseShellExecute = true });
+        }
+        catch (Exception ex) { StatusText.Text = "Не удалось открыть: " + ex.Message; }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        try { ApplySettingsFromUi(); S.Save(); } catch { }
+        base.OnClosing(e);
     }
 }

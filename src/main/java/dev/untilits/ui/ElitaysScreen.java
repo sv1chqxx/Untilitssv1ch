@@ -234,7 +234,7 @@ public final class ElitaysScreen extends UiScreen {
         panel(c);
         sidebar(c, imx, imy);
         if (page == 0) {
-            header(c, imx, imy);
+            modsHeader(c, imx, imy);
             layoutGrid();
             grid(c, imx, imy);
         } else settingsPage(c, imx, imy);
@@ -287,7 +287,7 @@ public final class ElitaysScreen extends UiScreen {
         Gfx.text(c, t, x + 12, y + (h - 8) / 2, sel ? 0xFFFFFFFF : 0xFF000000 | Gfx.lerp(0x9A9AA6, 0xFFFFFF, a));
     }
 
-    private void header(DrawContext c, int mx, int my) {
+    private void modsHeader(DrawContext c, int mx, int my) {
         c.getMatrices().pushMatrix();
         c.getMatrices().translate(gx, py + 16);
         c.getMatrices().scale(1.4f, 1.4f);

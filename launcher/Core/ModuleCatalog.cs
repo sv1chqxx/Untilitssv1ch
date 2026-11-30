@@ -20,7 +20,7 @@ public static class ModuleCatalog
         new("ArmorStatus",   "Armor Status",     "🛡", "HUD", true),
         new("Keystrokes",    "Keystrokes",       "⌨",  "HUD", true),
         new("HungerBar",     "Hunger Bar",       "🍗", "HUD", true),
-        new("Crosshair",     "Crosshair",        "⊕",  "HUD", true),
+        new("Crosshair",     "Crosshair",        "⊕",  "HUD", false),
         new("ShulkerPreview","Shulker Preview",  "▦",  "HUD", true),
         new("Waypoints",     "Waypoints",        "⚑",  "HUD", true),
         new("TextHotkeys",   "Text Hotkeys",     "✎",  "HUD", true),

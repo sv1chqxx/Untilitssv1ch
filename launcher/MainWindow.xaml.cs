@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        S.LoadModulesFile();
         foreach (var d in ModuleCatalog.All)
             modules.Add(new ModuleVm(d, S.Modules.TryGetValue(d.Id, out var v) ? v : d.DefaultOn));
         moduleView = CollectionViewSource.GetDefaultView(modules);

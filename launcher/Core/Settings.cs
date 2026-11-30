@@ -56,6 +56,20 @@ public sealed class Settings
         catch { }
     }
 
+    /// <summary>Подтягивает состояние модулей, которое записал сам мод (GameDir\config\untilits-modules.json).</summary>
+    public void LoadModulesFile()
+    {
+        try
+        {
+            var f = Path.Combine(GameDir, "config", "untilits-modules.json");
+            if (!File.Exists(f)) return;
+            var d = JsonSerializer.Deserialize<Dictionary<string, bool>>(File.ReadAllText(f));
+            if (d == null) return;
+            foreach (var kv in d) Modules[kv.Key] = kv.Value;
+        }
+        catch { }
+    }
+
     /// <summary>Пишет состояние модулей в GameDir\config\untilits-modules.json.</summary>
     public void SaveModulesFile()
     {

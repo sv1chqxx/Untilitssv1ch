@@ -168,7 +168,14 @@ public sealed class Installer
 
     void InstallUntilitsJar(string mc, string modsDir)
     {
-        if (!s.InstallUntilits) return;
+        var flag = Path.Combine(s.GameDir, "config", "untilits-off.flag");
+        if (!s.InstallUntilits)
+        {
+            try { File.Delete(Path.Combine(modsDir, "untilits.jar")); } catch { }
+            log("Запуск без мода Untilits");
+            return;
+        }
+        try { File.Delete(flag); } catch { }
         if (mc != UntilitsModVersion)
         {
             log($"Мод Untilits собран под {UntilitsModVersion} и для {mc} не ставится");

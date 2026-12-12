@@ -8,6 +8,7 @@ import dev.untilits.Unhook;
 import dev.untilits.Features;
 import dev.untilits.Gfx;
 import dev.untilits.Notif;
+import dev.untilits.ModSwitch;
 import dev.untilits.NoRender;
 import dev.untilits.TargetEsp;
 import dev.untilits.VisualFx;
@@ -30,7 +31,7 @@ import java.util.function.Supplier;
  * ЛКМ по плашке — вкл/выкл, ПКМ — настройки сбоку, СКМ — привязка клавиши.
  */
 public final class MainScreen extends UiScreen {
-    private static final String[] TABS = {"Функции", "Визуал", "Оптимизация"};
+    private static final String[] TABS = {"Функции", "Визуал", "Оптимизация", "Моды"};
     private static final String[] CORNERS = {"Лево-верх", "Право-верх", "Лево-низ", "Право-низ"};
     private static final int PW = 212;       // ширина боковой панели настроек
     private static int tab = 0;
@@ -43,6 +44,7 @@ public final class MainScreen extends UiScreen {
     private int scrollMain, scrollP;
     private float panelA, openA;
     private long lastNs = System.nanoTime();
+    private static float frameDt = 0.016f;
     private int dw = PW;
     private boolean overlay;
 
@@ -50,6 +52,9 @@ public final class MainScreen extends UiScreen {
     private final TextBox wpX = new TextBox("X", 10, null), wpY = new TextBox("Y", 10, null), wpZ = new TextBox("Z", 10, null);
 
     public MainScreen() { super("Untilits"); }
+
+    /** Открыть сразу вкладку «Моды» (аварийный вход, когда сам мод выключен). */
+    public static void openModsTab() { tab = 3; }
 
     @Override
     protected void init() {
@@ -76,25 +81,34 @@ public final class MainScreen extends UiScreen {
 
         boolean hit(int mx, int my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
 
+        float sw = -1f, hv;
+
         void draw(DrawContext c, int mx, int my) {
             boolean on = get.getAsBoolean(), hov = hit(mx, my);
+            if (sw < 0f) sw = on ? 1f : 0f;
+            float k = Math.min(1f, frameDt * 14f);
+            sw += ((on ? 1f : 0f) - sw) * k;
+            hv += ((hov ? 1f : 0f) - hv) * k;
             boolean open = def != null && panel != null && panel.key().equals(def.key());
             int acc = Cfg.D.accent;
-            Gfx.round(c, x, y, w, h, 6, on ? Gfx.withAlpha(acc, hov ? 92 : 64) : (hov ? 0x26FFFFFF : 0x12FFFFFF));
-            if (on) Gfx.round(c, x + 1, y + 5, 2, h - 10, 1, Gfx.withAlpha(acc, 255));
-            if (open) Gfx.ring(c, x, y, w, h, 6, 0xCCFFFFFF);
+            int bg = on ? Gfx.withAlpha(acc, 44 + (int) (38 * hv)) : (((int) (0x10 + 0x18 * hv) << 24) | 0xFFFFFF);
+            Gfx.round(c, x, y, w, h, 5, bg);
+            if (open) Gfx.ring(c, x, y, w, h, 5, 0xAAFFFFFF);
             boolean binding = id != null && id.equals(bindingId);
             String t = binding ? "Нажми клавишу…" : label;
-            int reserve = 34 + (def != null ? 10 : 0);
+            int reserve = 44 + (def != null ? 10 : 0);
             while (t.length() > 3 && Gfx.tw(t) > w - reserve) t = t.substring(0, t.length() - 1);
-            Gfx.text(c, t, x + 9, y + (h - 8) / 2, binding ? Gfx.withAlpha(acc, 255) : (on ? 0xFFFFFFFF : Gfx.TEXT));
-            int sx = x + w - 10;
-            Gfx.disc(c, sx, y + h / 2, 3, on ? Gfx.withAlpha(acc, 255) : 0x44FFFFFF);
-            if (def != null) Gfx.ring(c, sx - 14, y + h / 2 - 3, 6, 6, 3, open ? 0xFFFFFFFF : 0x77FFFFFF);
+            Gfx.text(c, t, x + 9, y + (h - 8) / 2, binding ? Gfx.withAlpha(acc, 255) : (on ? 0xFFFFFFFF : Gfx.lerp(0xA8A8B4, 0xFFFFFF, hv) | 0xFF000000));
+            // переключатель-«таблетка»
+            int px2 = x + w - 28, py2 = y + h / 2 - 5;
+            int track = Gfx.lerp(0x3A3A46, acc & 0xFFFFFF, sw) | 0xFF000000;
+            Gfx.round(c, px2, py2, 20, 10, 5, track);
+            Gfx.disc(c, px2 + 5 + Math.round(10 * sw), py2 + 5, 4, 0xFFFFFFFF);
+            if (def != null) Gfx.ring(c, px2 - 14, y + h / 2 - 3, 6, 6, 3, open ? 0xFFFFFFFF : 0x77FFFFFF);
             Integer key = id == null ? null : Cfg.D.binds.get(id);
             if (key != null && !binding) {
-                String k = Binds.keyName(key);
-                Gfx.text(c, k, x + w - reserve + 6 - Gfx.tw(k) + (def != null ? 0 : 6), y + (h - 8) / 2, Gfx.withAlpha(acc, 230));
+                String kn = Binds.keyName(key);
+                Gfx.text(c, kn, x + w - reserve + 4 - Gfx.tw(kn) + (def != null ? 0 : 10), y + (h - 8) / 2, Gfx.withAlpha(acc, 230));
             }
         }
     }
@@ -112,6 +126,10 @@ public final class MainScreen extends UiScreen {
 
     private Plate opt(String label, int bit) { return plate(label, () -> NoRender.opt(bit), v -> NoRender.setOpt(bit, v), null); }
 
+    private Plate hk(int i) {
+        return new Plate("Text Hotkey " + (i + 1), "hk" + (i + 1), () -> false, v -> { }, def("hk", "Text Hotkeys", this::pHotkeys));
+    }
+
     private void buildPlates() {
         plates.clear();
         Cfg.Data d = Cfg.D;
@@ -125,17 +143,23 @@ public final class MainScreen extends UiScreen {
                 plates.add(plate("Клавиши", "keys", hud));
                 plates.add(plate("Броня (HUD)", "armor", hud));
                 plates.add(plate("Potion HUD", "potionHud", null));
+                plates.add(plate("Скорость (BPS)", "bpsHud", null));
+                plates.add(plate("Часы", "clockHud", null));
+                plates.add(plate("Дистанция до цели", "distHud", null));
+                plates.add(plate("Счётчик комбо", "comboHud", null));
+                plates.add(plate("Reach Display", "reachHud", null));
+                plates.add(plate("Hunger Bar", "hungerBar", null));
                 plates.add(plate("Predictions", "predict", def("predict", "Predictions", this::pPredict)));
                 plates.add(plate("Прочность брони", "armorOver", def("armor", "Прочность брони", this::pArmor)));
                 plates.add(plate("Метки", "wpEnabled", def("wp", "Метки", this::pWp)));
-                plates.add(plate("Цифры урона", "damageNumbers", def("dmg", "Цифры урона", this::pDmg)));
-                plates.add(plate("Кровь", "blood", def("blood", "Кровь", this::pBlood)));
                 plates.add(plate("Уведомления", "notif", null));
-                plates.add(plate("FastEXP", "fastExp", null));
-                plates.add(plate("Reach Display", "reachHud", null));
-                plates.add(plate("Hunger Bar", "hungerBar", null));
+                plates.add(plate("Cooldowns", "cdOn", def("cd", "Cooldowns", this::pCd)));
+                plates.add(plate("Shulker Preview", "shulkerPrev", null));
+                plates.add(plate("Zoom", "zoomOn", def("zoom", "Zoom", this::pZoom)));
+                plates.add(plate("FreeLook", "flOn", null));
                 plates.add(plate("Toggle Sprint", "toggleSprint", null));
                 plates.add(plate("GUI Scale", () -> MinecraftClient.getInstance().options.getGuiScale().getValue() > 0, v -> { MinecraftClient mc = MinecraftClient.getInstance(); mc.options.getGuiScale().setValue(v ? 3 : 0); mc.onResolutionChanged(); }, def("gui", "GUI Scale", this::pGuiScale)));
+                for (int i = 0; i < 4; i++) plates.add(hk(i));
             }
             case 1 -> {
                 plates.add(plate("Target ESP", "tgtEsp", def("tgt", "Target ESP", this::pTgt)));
@@ -145,19 +169,21 @@ public final class MainScreen extends UiScreen {
                 plates.add(plate("Jump Circles", "jumpCircles", def("jc", "Jump Circles", this::pJc)));
                 plates.add(plate("Hit Particles", "hitFx", def("hitfx", "Hit Particles", this::pHitFx)));
                 plates.add(plate("Hitmarker", "hitmarker", def("hitm", "Hitmarker", this::pHitm)));
-                plates.add(plate("Zoom", "zoomOn", def("zoom", "Zoom", this::pZoom)));
-                plates.add(plate("FreeLook", "flOn", null));
+                plates.add(plate("Цифры урона", "damageNumbers", def("dmg", "Цифры урона", this::pDmg)));
+                plates.add(plate("Кровь", "blood", def("blood", "Кровь", this::pBlood)));
                 plates.add(plate("Fullbright", "fullbright", null));
-                plates.add(plate("Скорость (BPS)", "bpsHud", null));
-                plates.add(plate("Часы", "clockHud", null));
-                plates.add(plate("Дистанция до цели", "distHud", null));
-                plates.add(plate("Счётчик комбо", "comboHud", null));
                 plates.add(plate("Item Physics", "itemPhys", null));
-                plates.add(plate("Shulker Preview", "shulkerPrev", null));
-                plates.add(plate("Cooldowns", "cdOn", def("cd", "Cooldowns", this::pCd)));
                 plates.add(plate("Crosshair", "crossOn", def("cross", "Crosshair", this::pCross)));
+                plates.add(plate("Block Outline", "blockOutline", def("outline", "Block Outline", this::pOutline)));
+                plates.add(plate("Hurt Cam", "hurtCam", null));
+                plates.add(plate("Swing Animation", "swingOn", def("swing", "Swing Animation", this::pSwing)));
+                plates.add(plate("View Model", "vmOn", def("vm", "View Model", this::pVm)));
+                plates.add(plate("Item Resize", "itemResize", def("itemsz", "Item Resize", this::pItemSize)));
+                plates.add(plate("Fog Customizer", "fogOn", def("fog", "Fog Customizer", this::pFog)));
+                plates.add(plate("Custom Sky", "skyOn", def("sky", "Custom Sky", this::pSky)));
+                plates.add(plate("Screen Stretch", "stretchOn", def("stretch", "Screen Stretch", this::pStretch)));
             }
-            default -> {
+            case 2 -> {
                 plates.add(nr("Без скорборда", NoRender.SCOREBOARD));
                 plates.add(nr("Без боссбара", NoRender.BOSSBAR));
                 plates.add(nr("Без титров", NoRender.TITLES));
@@ -180,6 +206,19 @@ public final class MainScreen extends UiScreen {
                 plates.add(opt("Simplified Leaves", NoRender.O_LEAVES));
                 plates.add(opt("Без блеска зачарований", NoRender.O_GLINT));
                 plates.add(plate("Memory Optimizer", "memOpt", null));
+                plates.add(plate("FastEXP", "fastExp", null));
+            }
+            default -> {
+                plates.add(plate("Untilits (этот мод)", () -> !ModSwitch.isOff(), v -> ModSwitch.setOff(!v), def("self", "Untilits", this::pSelf)));
+                for (ModSwitch.Entry e : ModSwitch.list()) {
+                    plates.add(plate(e.title(), e::enabled, v -> { ModSwitch.toggle(e, v); buildPlates(); },
+                            def("mod:" + e.title(), e.title(), () -> {
+                                List<Item> l = new ArrayList<>();
+                                l.add(new Hint(e.enabled() ? "Включён" : "Выключен"));
+                                l.add(new Hint("Изменение применяется после перезапуска игры"));
+                                return l;
+                            })));
+                }
             }
         }
         scrollMain = Cfg.clamp(scrollMain, 0, maxScrollMain());
@@ -214,6 +253,93 @@ public final class MainScreen extends UiScreen {
             if (mc.options.getGuiScale().getValue() != v) { mc.options.getGuiScale().setValue(v); mc.onResolutionChanged(); }
         }));
         l.add(new Hint("Применяется сразу"));
+        return l;
+    }
+
+    private List<Item> pSelf() {
+        List<Item> l = new ArrayList<>();
+        l.add(new Toggle("Мод untilits включён", () -> !ModSwitch.isOff(), v -> ModSwitch.setOff(!v)));
+        l.add(new Hint("Применяется после перезапуска игры."));
+        l.add(new Hint("Выключенный мод не грузит функции и меню."));
+        l.add(new Hint("Вернуть: лаунчер → «Запускать с модом»,"));
+        l.add(new Hint("или Ctrl+Shift+P в игре (вкладка «Моды»)."));
+        return l;
+    }
+
+    private List<Item> pHotkeys() {
+        List<Item> l = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            final int n = i;
+            TextBox tb = new TextBox("Текст или /команда " + (i + 1), 100, null);
+            tb.text = Cfg.D.hkText[i];
+            hkBoxes[i] = tb;
+            l.add(tb);
+            l.add(new Button("Сохранить текст " + (i + 1), () -> { Cfg.D.hkText[n] = hkBoxes[n].text; Cfg.save(); }));
+        }
+        l.add(new Hint("Клавиша: СКМ по плашке Text Hotkey N"));
+        return l;
+    }
+
+    private final TextBox[] hkBoxes = new TextBox[4];
+
+    private List<Item> pOutline() {
+        Cfg.Data d = Cfg.D;
+        List<Item> l = new ArrayList<>();
+        l.add(feat("blockOutline", "Подсветка блока под прицелом"));
+        l.add(new Slider("Оттенок", 0, 360, 10, "°", () -> d.outlineHue, v -> d.outlineHue = v));
+        return l;
+    }
+
+    private List<Item> pSwing() {
+        Cfg.Data d = Cfg.D;
+        List<Item> l = new ArrayList<>();
+        l.add(feat("swingOn", "Скорость взмаха"));
+        l.add(new Slider("Скорость", 25, 300, 25, "%", () -> d.swingSpeed, v -> d.swingSpeed = v));
+        return l;
+    }
+
+    private List<Item> pVm() {
+        Cfg.Data d = Cfg.D;
+        List<Item> l = new ArrayList<>();
+        l.add(feat("vmOn", "Положение предмета в руке"));
+        l.add(new Slider("Вправо / влево", -50, 50, 5, "", () -> d.vmX, v -> d.vmX = v));
+        l.add(new Slider("Вверх / вниз", -50, 50, 5, "", () -> d.vmY, v -> d.vmY = v));
+        l.add(new Slider("Вперёд / назад", -50, 50, 5, "", () -> d.vmZ, v -> d.vmZ = v));
+        return l;
+    }
+
+    private List<Item> pItemSize() {
+        Cfg.Data d = Cfg.D;
+        List<Item> l = new ArrayList<>();
+        l.add(feat("itemResize", "Размер предмета в руке"));
+        l.add(new Slider("Размер", 20, 200, 10, "%", () -> d.itemScale, v -> d.itemScale = v));
+        return l;
+    }
+
+    private List<Item> pFog() {
+        Cfg.Data d = Cfg.D;
+        List<Item> l = new ArrayList<>();
+        l.add(feat("fogOn", "Туман"));
+        l.add(new Slider("Дальность тумана", 20, 300, 10, "%", () -> d.fogPct, v -> d.fogPct = v));
+        l.add(new Toggle("Свой цвет тумана", () -> d.fogTint, v -> d.fogTint = v));
+        l.add(new Slider("Оттенок", 0, 360, 10, "°", () -> d.fogHue, v -> d.fogHue = v));
+        return l;
+    }
+
+    private List<Item> pSky() {
+        Cfg.Data d = Cfg.D;
+        List<Item> l = new ArrayList<>();
+        l.add(feat("skyOn", "Своё небо"));
+        l.add(new Slider("Оттенок неба", 0, 360, 10, "°", () -> d.skyHue, v -> d.skyHue = v));
+        l.add(new Toggle("Скрыть солнце, луну и звёзды", () -> d.skyHide, v -> d.skyHide = v));
+        return l;
+    }
+
+    private List<Item> pStretch() {
+        Cfg.Data d = Cfg.D;
+        List<Item> l = new ArrayList<>();
+        l.add(feat("stretchOn", "Растяжение экрана"));
+        l.add(new Slider("Растяжение", 50, 200, 5, "%", () -> d.stretchPct, v -> d.stretchPct = v));
         return l;
     }
 
@@ -590,6 +716,7 @@ public final class MainScreen extends UiScreen {
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - lastNs) / 1e9f);
         lastNs = now;
+        frameDt = dt;
         float target = panel != null ? 1f : 0f;
         panelA += (target - panelA) * Math.min(1f, dt * 10f);
         if (Math.abs(panelA - target) < 0.004f) panelA = target;

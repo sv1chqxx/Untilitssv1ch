@@ -33,9 +33,35 @@ public final class HudExtra {
     }
 
     public static void tick(MinecraftClient mc) {
+        if (Cfg.D.noHurtCam && mc.player != null) mc.player.hurtTime = 0;
         if (!Cfg.D.toggleSprint || mc.player == null || mc.currentScreen != null) return;
         PlayerEntity p = mc.player;
         if (mc.options.forwardKey.isPressed() && !p.isSneaking() && !p.horizontalCollision && p.getHungerManager().getFoodLevel() > 6) p.setSprinting(true);
+    }
+
+    public static void sendHotkey(int i) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || mc.player.networkHandler == null) return;
+        String t = Cfg.D.hkText[i].trim();
+        if (t.isEmpty()) return;
+        if (t.startsWith("/")) mc.player.networkHandler.sendChatCommand(t.substring(1));
+        else mc.player.networkHandler.sendChatMessage(t);
+    }
+
+    public static void renderWorld(DrawContext c, MinecraftClient mc) {
+        if (!Cfg.D.blockOutline || mc.world == null) return;
+        if (!(mc.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult bhr) || bhr.getType() != net.minecraft.util.hit.HitResult.Type.BLOCK) return;
+        net.minecraft.util.math.BlockPos b = bhr.getBlockPos();
+        int col = Gfx.withAlpha(Gfx.hsv(Cfg.D.outlineHue / 360f, 0.7f, 1f), 235);
+        float[][] pts = new float[8][];
+        boolean[] ok = new boolean[8];
+        for (int i = 0; i < 8; i++) {
+            float[] o = new float[3];
+            ok[i] = Projector.project(b.getX() + (i & 1), b.getY() + ((i & 2) >> 1), b.getZ() + ((i & 4) >> 2), o);
+            pts[i] = o;
+        }
+        int[][] edges = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+        for (int[] e : edges) if (ok[e[0]] && ok[e[1]]) TargetEsp.seg(c, pts[e[0]][0], pts[e[0]][1], pts[e[1]][0], pts[e[1]][1], col);
     }
 
     public static void noteAttack(PlayerEntity p, Entity e) {

@@ -22,7 +22,11 @@
     "NrOverlayMixin",
     "NrGameRendererMixin",
     "NrWorldRendererMixin",
-    "NrEntityCullMixin"
+    "NrEntityCullMixin",
+    "VisualsMixin",
+    "FogMixin",
+    "SkyMixin",
+    "HeldItemMixin"
   ],
   "injectors": { "defaultRequire": 0 }
 }

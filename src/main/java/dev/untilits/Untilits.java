@@ -22,6 +22,17 @@ public final class Untilits implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        if (ModSwitch.isOff()) {
+            // мод выключен: функции не загружаются; Ctrl+Shift+P открывает вкладку «Моды», чтобы включить обратно
+            ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+                if (mc.getWindow() == null || mc.currentScreen != null || mc.world == null) return;
+                boolean combo = InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_P)
+                        && (InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_LEFT_CONTROL) || InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_RIGHT_CONTROL))
+                        && (InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_LEFT_SHIFT) || InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT));
+                if (combo) { dev.untilits.ui.MainScreen.openModsTab(); mc.setScreen(new MainScreen()); }
+            });
+            return;
+        }
         Cfg.load();
         ModuleSync.apply();
 
@@ -105,6 +116,7 @@ public final class Untilits implements ClientModInitializer {
                         Tracers.render(ctx, mc, tp);
                         ChestEsp.render(ctx, mc, tp);
                         Waypoints.render(ctx, mc);
+                        HudExtra.renderWorld(ctx, mc);
                         TrapTimer.render(ctx, mc);
                         ArmorWatch.renderOverhead(ctx, mc, tp);
                         NameTags.render(ctx, mc, tp);

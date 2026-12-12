@@ -84,6 +84,15 @@ public final class Features {
         reg("crossOn", "Crosshair", () -> Cfg.D.crossOn, v -> Cfg.D.crossOn = v);
         reg("toggleSprint", "Toggle Sprint", () -> Cfg.D.toggleSprint, v -> Cfg.D.toggleSprint = v);
         reg("reachHud", "Reach Display", () -> Cfg.D.reachHud, v -> Cfg.D.reachHud = v);
+        reg("hurtCam", "Hurt Cam: без тряски", () -> Cfg.D.noHurtCam, v -> Cfg.D.noHurtCam = v);
+        reg("blockOutline", "Block Outline", () -> Cfg.D.blockOutline, v -> Cfg.D.blockOutline = v);
+        reg("swingOn", "Swing Animation", () -> Cfg.D.swingOn, v -> Cfg.D.swingOn = v);
+        for (int i = 0; i < 4; i++) { final int n = i; reg("hk" + (i + 1), "Text Hotkey " + (i + 1), () -> false, v -> { if (v) HudExtra.sendHotkey(n); }); }
+        reg("stretchOn", "Screen Stretch", () -> Cfg.D.stretchOn, v -> Cfg.D.stretchOn = v);
+        reg("fogOn", "Fog Customizer", () -> Cfg.D.fogOn, v -> Cfg.D.fogOn = v);
+        reg("skyOn", "Custom Sky", () -> Cfg.D.skyOn, v -> Cfg.D.skyOn = v);
+        reg("vmOn", "View Model", () -> Cfg.D.vmOn, v -> Cfg.D.vmOn = v);
+        reg("itemResize", "Item Resize", () -> Cfg.D.itemResize, v -> Cfg.D.itemResize = v);
         reg("blood", "Кровь", () -> Cfg.D.blood, v -> Cfg.D.blood = v);
     }
 

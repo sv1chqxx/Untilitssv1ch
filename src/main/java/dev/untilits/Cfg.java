@@ -133,6 +133,11 @@ public final class Cfg {
         public boolean fullbright, bpsHud, clockHud, distHud, comboHud;
         public boolean hungerBar = true, crossOn, toggleSprint, reachHud;
         public int crossSize = 100, crossGap = 3;
+        public boolean noHurtCam, blockOutline, swingOn;
+        public int swingSpeed = 100, outlineHue = 190;
+        public boolean stretchOn, fogOn, fogTint, skyOn, skyHide, vmOn, itemResize;
+        public int stretchPct = 100, fogPct = 100, fogHue = 210, skyHue = 210, vmX, vmY, vmZ, itemScale = 100;
+        public String[] hkText = {"", "", "", ""};
 
         public String pass = "";
     }
@@ -209,6 +214,16 @@ public final class Cfg {
         if (D.pass == null) D.pass = "";
         D.crossSize = clamp(D.crossSize, 25, 200);
         D.crossGap = clamp(D.crossGap, 0, 10);
+        D.swingSpeed = clamp(D.swingSpeed, 25, 300);
+        D.stretchPct = clamp(D.stretchPct, 50, 200);
+        D.fogPct = clamp(D.fogPct, 20, 300);
+        D.fogHue = clamp(D.fogHue, 0, 360);
+        D.skyHue = clamp(D.skyHue, 0, 360);
+        D.vmX = clamp(D.vmX, -50, 50); D.vmY = clamp(D.vmY, -50, 50); D.vmZ = clamp(D.vmZ, -50, 50);
+        D.itemScale = clamp(D.itemScale, 20, 200);
+        D.outlineHue = clamp(D.outlineHue, 0, 360);
+        if (D.hkText == null || D.hkText.length != 4) D.hkText = new String[]{"", "", "", ""};
+        for (int i = 0; i < 4; i++) if (D.hkText[i] == null) D.hkText[i] = "";
     }
 
     public static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }

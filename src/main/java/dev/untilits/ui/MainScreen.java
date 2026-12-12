@@ -41,7 +41,7 @@ public final class MainScreen extends UiScreen {
     private final List<Plate> plates = new ArrayList<>();
     private List<Item> pItems = new ArrayList<>();
     private int scrollMain, scrollP;
-    private float panelA;
+    private float panelA, openA;
     private long lastNs = System.nanoTime();
     private int dw = PW;
     private boolean overlay;
@@ -80,8 +80,9 @@ public final class MainScreen extends UiScreen {
             boolean on = get.getAsBoolean(), hov = hit(mx, my);
             boolean open = def != null && panel != null && panel.key().equals(def.key());
             int acc = Cfg.D.accent;
-            Gfx.round(c, x, y, w, h, 9, on ? Gfx.withAlpha(acc, hov ? 96 : 74) : (hov ? 0x26FFFFFF : 0x16FFFFFF));
-            Gfx.ring(c, x, y, w, h, 9, open ? 0xDDFFFFFF : (on ? Gfx.withAlpha(acc, 190) : 0x2AFFFFFF));
+            Gfx.round(c, x, y, w, h, 6, on ? Gfx.withAlpha(acc, hov ? 92 : 64) : (hov ? 0x26FFFFFF : 0x12FFFFFF));
+            if (on) Gfx.round(c, x + 1, y + 5, 2, h - 10, 1, Gfx.withAlpha(acc, 255));
+            if (open) Gfx.ring(c, x, y, w, h, 6, 0xCCFFFFFF);
             boolean binding = id != null && id.equals(bindingId);
             String t = binding ? "Нажми клавишу…" : label;
             int reserve = 34 + (def != null ? 10 : 0);
@@ -131,6 +132,10 @@ public final class MainScreen extends UiScreen {
                 plates.add(plate("Кровь", "blood", def("blood", "Кровь", this::pBlood)));
                 plates.add(plate("Уведомления", "notif", null));
                 plates.add(plate("FastEXP", "fastExp", null));
+                plates.add(plate("Reach Display", "reachHud", null));
+                plates.add(plate("Hunger Bar", "hungerBar", null));
+                plates.add(plate("Toggle Sprint", "toggleSprint", null));
+                plates.add(plate("GUI Scale", () -> MinecraftClient.getInstance().options.getGuiScale().getValue() > 0, v -> { MinecraftClient mc = MinecraftClient.getInstance(); mc.options.getGuiScale().setValue(v ? 3 : 0); mc.onResolutionChanged(); }, def("gui", "GUI Scale", this::pGuiScale)));
             }
             case 1 -> {
                 plates.add(plate("Target ESP", "tgtEsp", def("tgt", "Target ESP", this::pTgt)));
@@ -150,6 +155,7 @@ public final class MainScreen extends UiScreen {
                 plates.add(plate("Item Physics", "itemPhys", null));
                 plates.add(plate("Shulker Preview", "shulkerPrev", null));
                 plates.add(plate("Cooldowns", "cdOn", def("cd", "Cooldowns", this::pCd)));
+                plates.add(plate("Crosshair", "crossOn", def("cross", "Crosshair", this::pCross)));
             }
             default -> {
                 plates.add(nr("Без скорборда", NoRender.SCOREBOARD));
@@ -180,6 +186,36 @@ public final class MainScreen extends UiScreen {
     }
 
     private PanelDef def(String key, String title, Supplier<List<Item>> b) { return new PanelDef(key, title, b); }
+
+    /** Панель для плашек без своих настроек: переключатель и подсказка про клавишу. */
+    private PanelDef generic(Plate p) {
+        return new PanelDef("g:" + p.label, p.label, () -> {
+            List<Item> l = new ArrayList<>();
+            l.add(p.id != null ? feat(p.id, p.label) : new Toggle(p.label, p.get, p.set));
+            if (p.id != null) l.add(new Hint("СКМ по плашке — привязать клавишу"));
+            else l.add(new Hint("У этой функции нет дополнительных настроек"));
+            return l;
+        });
+    }
+
+    private List<Item> pCross() {
+        Cfg.Data d = Cfg.D;
+        List<Item> l = new ArrayList<>();
+        l.add(feat("crossOn", "Свой прицел"));
+        l.add(new Slider("Размер", 25, 200, 25, "%", () -> d.crossSize, v -> d.crossSize = v));
+        l.add(new Slider("Зазор", 0, 10, 1, " px", () -> d.crossGap, v -> d.crossGap = v));
+        return l;
+    }
+
+    private List<Item> pGuiScale() {
+        List<Item> l = new ArrayList<>();
+        l.add(new Slider("GUI Scale (0 = авто)", 0, 6, 1, "", () -> MinecraftClient.getInstance().options.getGuiScale().getValue(), v -> {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc.options.getGuiScale().getValue() != v) { mc.options.getGuiScale().setValue(v); mc.onResolutionChanged(); }
+        }));
+        l.add(new Hint("Применяется сразу"));
+        return l;
+    }
 
     // ======================================================= содержимое панелей настроек
 
@@ -487,18 +523,18 @@ public final class MainScreen extends UiScreen {
     private int vy0() { return py + 52; }
     private int vy1() { return py + ph - 22; }
     private int contentX() { return px + 132; }
-    private int cw() { return (pw - 148 - 6) / 2; }
+    private int cw() { return (pw - 148 - 3) / 2; }
     private int rows() { return (plates.size() + 1) / 2; }
-    private int maxScrollMain() { return Math.max(0, rows() * 30 - (vy1() - vy0())); }
+    private int maxScrollMain() { return Math.max(0, rows() * 25 - (vy1() - vy0())); }
 
     private void layoutPlates() {
         int cw = cw();
         for (int i = 0; i < plates.size(); i++) {
             Plate p = plates.get(i);
-            p.x = contentX() + (i % 2) * (cw + 6);
-            p.y = vy0() + (i / 2) * 30 - scrollMain;
+            p.x = contentX() + (i % 2) * (cw + 3);
+            p.y = vy0() + (i / 2) * 25 - scrollMain;
             p.w = cw;
-            p.h = 26;
+            p.h = 24;
         }
     }
 
@@ -559,9 +595,18 @@ public final class MainScreen extends UiScreen {
         if (Math.abs(panelA - target) < 0.004f) panelA = target;
         relayout();
 
+        openA = Math.min(1f, openA + dt * 3.4f);
+        float oe = ease(openA);
+        c.fill(0, 0, width, height, ((int) (0x70 * oe) << 24) | 0x020306);
+        float sc = 0.95f + 0.05f * oe, cxp = width / 2f, cyp = height / 2f + (1f - oe) * 8f;
+        c.getMatrices().pushMatrix();
+        c.getMatrices().translate(cxp, cyp);
+        c.getMatrices().scale(sc, sc);
+        c.getMatrices().translate(-width / 2f, -height / 2f);
         if (overlayShown() && panelA > 0.98f) c.fill(0, 0, width, height, 0x5A050810);
         else super.render(c, mx, my, delta);
         if (panelA > 0.01f && panel != null || panelA > 0.01f) drawPanel(c, mx, my);
+        c.getMatrices().popMatrix();
     }
 
     private int tabX(int i) {
@@ -575,7 +620,7 @@ public final class MainScreen extends UiScreen {
         int acc = Cfg.D.accent;
         Gfx.round(c, px + 16, py + 13, 8, 8, 4, acc);
         Gfx.shadow(c, "UNTILITS", px + 30, py + 11, 0xFFFFFFFF);
-        Gfx.text(c, "NEURO  /  MODULES", px + 30, py + 22, 0x66FFFFFF);
+        Gfx.text(c, "MODULES", px + 30, py + 22, 0x66FFFFFF);
 
         // Отдельная навигационная колонка в стиле присланного Panel GUI.
         int sideX = px + 8, sideY = py + 46, sideW = 112, sideH = ph - 68;
@@ -615,7 +660,7 @@ public final class MainScreen extends UiScreen {
         Gfx.text(c, hint, contentX(), py + ph - 14, bindingId != null ? Gfx.withAlpha(acc, 255) : 0x55FFFFFF);
         int cx = px + pw - 11, cy = py + ph - 11;
         boolean near = Math.abs(mx - cx) <= 6 && Math.abs(my - cy) <= 6;
-        if (!Unhook.active) Gfx.disc(c, cx, cy, 3, near ? 0x1CFFFFFF : 0x07FFFFFF);
+        if (!Unhook.active) { Gfx.round(c, cx - 4, cy - 4, 8, 8, 2, near ? 0x66FFFFFF : 0x2CFFFFFF); Gfx.ring(c, cx - 4, cy - 4, 8, 8, 2, near ? 0xAAFFFFFF : 0x40FFFFFF); }
     }
 
     private void drawPanel(DrawContext c, int mx, int my) {
@@ -688,7 +733,7 @@ public final class MainScreen extends UiScreen {
                 }
             }
             int cx = px + pw - 11, cy = py + ph - 11;
-            if (!Unhook.active && Math.abs(mx - cx) <= 6 && Math.abs(my - cy) <= 6) { client.setScreen(new PasswordScreen()); return true; }
+            if (!Unhook.active && Math.abs(mx - cx) <= 7 && Math.abs(my - cy) <= 7) { client.setScreen(new PasswordScreen()); return true; }
         }
         if (mx >= contentX() - 2 && my >= vy0() && my < vy1()) {
             for (Plate p : plates) {
@@ -698,7 +743,7 @@ public final class MainScreen extends UiScreen {
                     p.set.accept(!p.get.getAsBoolean());
                     Cfg.save();
                 } else if (b == 1) {
-                    if (p.def != null) openPanel(p.def);
+                    openPanel(p.def != null ? p.def : generic(p));
                 } else if (b == 2) {
                     if (p.id != null) bindingId = p.id;
                 }

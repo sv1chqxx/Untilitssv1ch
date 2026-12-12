@@ -12,16 +12,17 @@ jobs:
       - run: gradle build -x test || true
       - name: dump
         run: |
-          J=$(find ~/.gradle -name "*.jar" | grep -i "minecraft" | grep -iE "merged|mapped|named" | head -5)
-          echo "JARS: $J"
-          for j in $J; do
-            echo "=== $j"
-            unzip -l "$j" | grep -E "HeldItemRenderer|render/GameRenderer\.class|FogRenderer|SkyRendering|LivingEntity\.class|ClientWorld\.class|GameOptions\.class" | head -20
-          done
-          J1=$(echo "$J" | head -1)
-          for c in $(unzip -l "$J1" | grep -oE "net/minecraft/[A-Za-z/]*(HeldItemRenderer|GameRenderer|FogRenderer|SkyRendering|BackgroundRenderer)\.class" | sed 's/.class//; s/\//./g'); do
+          J1=$(find ~/.gradle -name "minecraft-merged-1.21.11-net.fabricmc.yarn*.jar" | grep -v intermediary | head -1)
+          echo "JAR1: $J1"
+          for c in net.minecraft.client.render.item.HeldItemRenderer net.minecraft.client.render.fog.FogRenderer net.minecraft.client.render.SkyRendering; do
             echo "##### $c"
-            javap -p -cp "$J1" "$c" | grep -E "renderFirstPersonItem|renderItem|applyFog|getFov|getBasicProjectionMatrix|tiltViewWhenHurt|bobView|renderSky|render\(|getSkyColor|applyFogColor|getFogColor|FogData|Matrix4f|Fog"
+            javap -p -cp "$J1" "$c" | grep -v "lambda"
           done
+          echo "##### GameRenderer"
+          javap -p -cp "$J1" net.minecraft.client.render.GameRenderer | grep -E "Matrix|tilt|bob|Fov|fov|Hurt|hurt|rojection"
+          echo "##### LivingEntity"
           javap -p -cp "$J1" net.minecraft.entity.LivingEntity | grep -iE "swing"
+          echo "##### ClientWorld"
           javap -p -cp "$J1" net.minecraft.client.world.ClientWorld | grep -iE "sky|cloud"
+          echo "##### Camera"
+          javap -p -cp "$J1" net.minecraft.client.render.Camera | grep -iE "fov|submersion|Matrix"

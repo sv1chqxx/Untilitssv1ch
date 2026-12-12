@@ -1,0 +1,27 @@
+name: inspect
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.2.0' }
+      - run: gradle build -x test
+      - name: dump
+        run: |
+          J=$(find ~/.gradle -name "*.jar" | grep -i "minecraft" | grep -iE "merged|mapped|named" | head -5)
+          echo "JARS: $J"
+          for j in $J; do
+            echo "=== $j"
+            unzip -l "$j" | grep -E "HeldItemRenderer|render/GameRenderer\.class|FogRenderer|SkyRendering|LivingEntity\.class|ClientWorld\.class|GameOptions\.class" | head -20
+          done
+          J1=$(echo "$J" | head -1)
+          for c in $(unzip -l "$J1" | grep -oE "net/minecraft/[A-Za-z/]*(HeldItemRenderer|GameRenderer|FogRenderer|SkyRendering|BackgroundRenderer)\.class" | sed 's/.class//; s/\//./g'); do
+            echo "##### $c"
+            javap -p -cp "$J1" "$c" | grep -E "renderFirstPersonItem|renderItem|applyFog|getFov|getBasicProjectionMatrix|tiltViewWhenHurt|bobView|renderSky|render\(|getSkyColor|applyFogColor|getFogColor|FogData|Matrix4f|Fog"
+          done
+          javap -p -cp "$J1" net.minecraft.entity.LivingEntity | grep -iE "swing"
+          javap -p -cp "$J1" net.minecraft.client.world.ClientWorld | grep -iE "sky|cloud"

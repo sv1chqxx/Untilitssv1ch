@@ -861,7 +861,7 @@ public final class MainScreen extends UiScreen {
         Gfx.text(c, hint, contentX(), py + ph - 14, bindingId != null ? Gfx.withAlpha(acc, 255) : 0x55FFFFFF);
         int cx = px + pw - 11, cy = py + ph - 11;
         boolean near = Math.abs(mx - cx) <= 6 && Math.abs(my - cy) <= 6;
-        if (!Unhook.active) { Gfx.round(c, cx - 4, cy - 4, 8, 8, 2, near ? 0x66FFFFFF : 0x2CFFFFFF); Gfx.ring(c, cx - 4, cy - 4, 8, 8, 2, near ? 0xAAFFFFFF : 0x40FFFFFF); }
+        if (!Unhook.active) Gfx.round(c, cx - 1, cy - 1, 3, 3, 1, near ? 0x30FFFFFF : 0x0CFFFFFF);
     }
 
     private void drawPanel(DrawContext c, int mx, int my) {

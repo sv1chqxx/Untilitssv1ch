@@ -8,11 +8,11 @@
         Foreground="{StaticResource Text}" UseLayoutRounding="True" SnapsToDevicePixels="True">
   <Border Background="{StaticResource Bg}" CornerRadius="12" BorderBrush="{StaticResource GlassBorder}" BorderThickness="1">
     <Grid>
-      <l:StarField x:Name="Stars" Grid.RowSpan="2" IsHitTestVisible="False"/>
       <Grid.RowDefinitions>
         <RowDefinition Height="38"/>
         <RowDefinition Height="*"/>
       </Grid.RowDefinitions>
+      <l:StarField x:Name="Stars" Grid.RowSpan="2" IsHitTestVisible="False"/>
 
       <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_Down">
         <TextBlock Text="UNTILITS LAUNCHER" Margin="18,0,0,0" VerticalAlignment="Center"

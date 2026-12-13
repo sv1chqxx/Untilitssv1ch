@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 
 namespace UntilitsLauncher.Core;
 
-public sealed record ModHit(string Id, string Title, string Description, long Downloads);
+public sealed record ModHit(string Id, string Title, string Description, long Downloads, string IconUrl);
 
 /// <summary>Скачивание Minecraft + Fabric + Java, установка модов, запуск игры.</summary>
 public sealed class Installer
@@ -224,7 +224,7 @@ public sealed class Installer
         var j = await GetJson(url, ct);
         var list = new List<ModHit>();
         foreach (var h in j["hits"]!.AsArray())
-            list.Add(new ModHit((string)h["project_id"], (string)h["title"], (string)h["description"], (long)h["downloads"]));
+            list.Add(new ModHit((string)h["project_id"], (string)h["title"], (string)h["description"], (long)h["downloads"], (string)h["icon_url"]));
         return list;
     }
 

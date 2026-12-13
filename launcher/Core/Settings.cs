@@ -8,6 +8,7 @@ public sealed class Settings
     public string Nick { get; set; } = "Player";
     public int RamGb { get; set; } = 4;
     public string Version { get; set; } = "1.21.11";
+
     /// <summary>Папка Minecraft: сюда качаются версии, библиотеки, ресурсы, java.</summary>
     public string GameDir { get; set; } = DefaultGameDir;
     /// <summary>Папка модов. Пусто = GameDir\mods.</summary>
@@ -15,6 +16,9 @@ public sealed class Settings
     public bool Fullscreen { get; set; }
     public bool CloseAfter { get; set; }
     public bool InstallUntilits { get; set; } = true;
+    public int Launches { get; set; }
+    public double PlayMinutes { get; set; }
+    public string LastPlayed { get; set; } = "";
     public string ExtraJvm { get; set; } = "";
     public Dictionary<string, bool> Modules { get; set; } = new();
 
@@ -38,6 +42,7 @@ public sealed class Settings
                 {
                     if (string.IsNullOrWhiteSpace(s.GameDir)) s.GameDir = DefaultGameDir;
                     s.Modules ??= new();
+                    s.Version = "1.21.11";
                     return s;
                 }
             }

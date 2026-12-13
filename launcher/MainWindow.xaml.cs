@@ -2,25 +2,23 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using UntilitsLauncher.Core;
 
 namespace UntilitsLauncher;
 
 public partial class MainWindow : Window
 {
-    static readonly string[] Versions = { "1.21.11", "1.21.10", "1.21.8", "1.21.4", "1.20.1" };
-
     readonly Settings S = Settings.Load();
-    readonly ObservableCollection<ModuleVm> modules = new();
     readonly ObservableCollection<ModHit> hits = new();
     readonly ObservableCollection<InstalledMod> installed = new();
-    readonly ICollectionView moduleView;
-    string category = "Все";
     Process game;
     bool ready;
 
@@ -28,30 +26,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
-        S.LoadModulesFile();
-        foreach (var d in ModuleCatalog.All)
-            modules.Add(new ModuleVm(d, S.Modules.TryGetValue(d.Id, out var v) ? v : d.DefaultOn));
-        moduleView = CollectionViewSource.GetDefaultView(modules);
-        moduleView.Filter = FilterModule;
-        ModuleList.ItemsSource = moduleView;
         ModResults.ItemsSource = hits;
         InstalledList.ItemsSource = installed;
-
-        // версии
-        if (!Versions.Contains(S.Version)) S.Version = Versions[0];
-        foreach (var ver in Versions)
-        {
-            var rb = new RadioButton
-            {
-                Content = ver,
-                Tag = ver,
-                GroupName = "ver",
-                Style = (Style)FindResource("Chip"),
-                IsChecked = ver == S.Version
-            };
-            rb.Checked += Version_Checked;
-            VersionPanel.Children.Add(rb);
-        }
+        S.Version = "1.21.11";
 
         // поля настроек
         NickBox.Text = S.Nick;
@@ -75,26 +52,94 @@ public partial class MainWindow : Window
     void Min_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void Close_Click(object sender, RoutedEventArgs e) => Close();
 
+    void ShowPage(string tag)
+    {
+        PagePlay.Visibility = tag == "Play" ? Visibility.Visible : Visibility.Collapsed;
+        PageMods.Visibility = tag == "Mods" ? Visibility.Visible : Visibility.Collapsed;
+        PageSettings.Visibility = tag == "Settings" ? Visibility.Visible : Visibility.Collapsed;
+        PageProfile.Visibility = tag == "Profile" ? Visibility.Visible : Visibility.Collapsed;
+        if (tag == "Mods")
+        {
+            RefreshInstalled();
+            if (hits.Count == 0) ModSearch_Click(this, null);
+        }
+        if (tag == "Profile") RefreshProfile();
+    }
+
     void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (!ready) return;
-        var tag = (string)((RadioButton)sender).Tag;
-        PagePlay.Visibility = tag == "Play" ? Visibility.Visible : Visibility.Collapsed;
-        PageModules.Visibility = tag == "Modules" ? Visibility.Visible : Visibility.Collapsed;
-        PageMods.Visibility = tag == "Mods" ? Visibility.Visible : Visibility.Collapsed;
-        PageSettings.Visibility = tag == "Settings" ? Visibility.Visible : Visibility.Collapsed;
-        if (tag == "Mods") RefreshInstalled();
+        ShowPage((string)((RadioButton)sender).Tag);
+    }
+
+    void Profile_Click(object sender, RoutedEventArgs e)
+    {
+        NavPlay.IsChecked = false; NavMods.IsChecked = false; NavSettings.IsChecked = false;
+        ShowPage("Profile");
     }
 
     void RefreshAll()
     {
         SideNick.Text = S.Nick;
         SideVer.Text = "Fabric " + S.Version;
+        SideLetter.Text = LetterOf(S.Nick);
+        SideAvatar.Source = Avatar(S.Nick);
         PathsInfo.Text = $"Папка игры: {S.GameDir}\nПапка модов: {S.EffectiveModsDir}";
         EffInfo.Text = "Сейчас используется: " + S.EffectiveModsDir;
         RamLabel.Text = $"ПАМЯТЬ: {S.RamGb} ГБ";
-        UpdateModuleCount();
         RefreshInstalled();
+    }
+
+    static string LetterOf(string n) => string.IsNullOrEmpty(n) ? "?" : n.Substring(0, 1).ToUpperInvariant();
+
+    static ImageSource Avatar(string nick)
+    {
+        try
+        {
+            if (!Regex.IsMatch(nick ?? "", "^[A-Za-z0-9_]{3,16}$")) return null;
+            var bi = new BitmapImage();
+            bi.BeginInit();
+            bi.UriSource = new Uri($"https://minotar.net/helm/{nick}/96.png");
+            bi.CacheOption = BitmapCacheOption.OnLoad;
+            bi.EndInit();
+            return bi;
+        }
+        catch { return null; }
+    }
+
+    // ---------- профиль ----------
+    void RefreshProfile()
+    {
+        NickBox.Text = S.Nick;
+        ProfName.Text = S.Nick;
+        ProfSub.Text = "Fabric " + S.Version;
+        ProfLetter.Text = LetterOf(S.Nick);
+        ProfAvatar.Source = Avatar(S.Nick);
+        StatLaunches.Text = S.Launches.ToString();
+        var m = (int)S.PlayMinutes;
+        StatTime.Text = m >= 60 ? $"{m / 60} ч {m % 60} мин" : $"{m} мин";
+        StatLast.Text = string.IsNullOrEmpty(S.LastPlayed) ? "нет" : S.LastPlayed;
+        ProfPaths.Text = $"Папка игры: {S.GameDir}";
+    }
+
+    void NickSave_Click(object sender, RoutedEventArgs e)
+    {
+        var n = NickBox.Text.Trim();
+        if (!Regex.IsMatch(n, "^[A-Za-z0-9_]{3,16}$"))
+        {
+            NickMsg.Text = "Ник: от 3 до 16 символов, латиница, цифры и _";
+            return;
+        }
+        S.Nick = n;
+        S.Save();
+        NickMsg.Text = "Ник сохранён";
+        RefreshAll();
+        RefreshProfile();
+    }
+
+    void NickBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) NickSave_Click(sender, e);
     }
 
     // ---------- лог ----------
@@ -117,15 +162,6 @@ public partial class MainWindow : Window
         });
     }
 
-    // ---------- версия ----------
-    void Version_Checked(object sender, RoutedEventArgs e)
-    {
-        if (!ready) return;
-        S.Version = (string)((RadioButton)sender).Tag;
-        S.Save();
-        RefreshAll();
-    }
-
     // ---------- запуск ----------
     async void Play_Click(object sender, RoutedEventArgs e)
     {
@@ -133,10 +169,13 @@ public partial class MainWindow : Window
         ApplySettingsFromUi();
         if (!Regex.IsMatch(S.Nick, "^[A-Za-z0-9_]{3,16}$"))
         {
-            StatusText.Text = "Ник: от 3 до 16 символов, буквы, цифры и _";
+            StatusText.Text = "Некорректный ник, измени его в профиле";
             return;
         }
+        S.Launches++;
+        S.LastPlayed = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
         S.Save();
+        var startedAt = DateTime.Now;
         PlayBtn.IsEnabled = false;
         Prog.Value = 0;
         LogBox.Clear();
@@ -151,6 +190,8 @@ public partial class MainWindow : Window
             p.Exited += (_, _) => Dispatcher.Invoke(() =>
             {
                 AddLog($"Игра закрыта (код {p.ExitCode})");
+                S.PlayMinutes += (DateTime.Now - startedAt).TotalMinutes;
+                S.Save();
                 PlayBtn.Content = "ИГРАТЬ";
                 PlayBtn.IsEnabled = true;
                 Prog.Value = 0;
@@ -168,66 +209,6 @@ public partial class MainWindow : Window
         }
     }
 
-    // ---------- модули ----------
-    bool FilterModule(object o)
-    {
-        var m = (ModuleVm)o;
-        if (category != "Все" && m.Category != category) return false;
-        var q = ModuleSearch?.Text?.Trim();
-        return string.IsNullOrEmpty(q) || m.Name.Contains(q, StringComparison.OrdinalIgnoreCase);
-    }
-
-    void ModuleSearch_Changed(object sender, TextChangedEventArgs e)
-    {
-        if (!ready) return;
-        moduleView.Refresh();
-    }
-
-    void Cat_Checked(object sender, RoutedEventArgs e)
-    {
-        if (!ready) return;
-        category = (string)((RadioButton)sender).Tag;
-        moduleView.Refresh();
-    }
-
-    void SaveModules()
-    {
-        foreach (var m in modules) S.Modules[m.Id] = m.IsOn;
-        S.Save();
-        S.SaveModulesFile();
-        UpdateModuleCount();
-    }
-
-    void UpdateModuleCount()
-    {
-        ModuleCount.Text = $"Включено {modules.Count(m => m.IsOn)} из {modules.Count}";
-    }
-
-    void Module_Click(object sender, RoutedEventArgs e)
-    {
-        var vm = (ModuleVm)((FrameworkElement)sender).DataContext;
-        vm.IsOn = !vm.IsOn;
-        SaveModules();
-    }
-
-    void AllOn_Click(object sender, RoutedEventArgs e)
-    {
-        foreach (var m in modules) m.IsOn = true;
-        SaveModules();
-    }
-
-    void AllOff_Click(object sender, RoutedEventArgs e)
-    {
-        foreach (var m in modules) m.IsOn = false;
-        SaveModules();
-    }
-
-    void ModDefaults_Click(object sender, RoutedEventArgs e)
-    {
-        foreach (var m in modules) m.IsOn = m.Def.DefaultOn;
-        SaveModules();
-    }
-
     // ---------- моды (Modrinth) ----------
     void ModQuery_KeyDown(object sender, KeyEventArgs e)
     {
@@ -236,7 +217,7 @@ public partial class MainWindow : Window
 
     async void ModSearch_Click(object sender, RoutedEventArgs e)
     {
-        ModStatus.Text = "Загрузка…";
+        ModStatus.Text = "Загрузка";
         try
         {
             var inst = new Installer(S, AddLog, (_, _) => { });
@@ -258,12 +239,12 @@ public partial class MainWindow : Window
         var btn = (Button)sender;
         var hit = (ModHit)btn.DataContext;
         btn.IsEnabled = false;
-        btn.Content = "Загрузка…";
+        btn.Content = "Загрузка";
         try
         {
             var inst = new Installer(S, AddLog, (_, _) => { });
             await inst.InstallMod(hit.Id, CancellationToken.None);
-            btn.Content = "Установлено ✓";
+            btn.Content = "Установлено";
             ModStatus.Text = $"Мод {hit.Title} установлен";
             RefreshInstalled();
         }
@@ -281,10 +262,77 @@ public partial class MainWindow : Window
         var dir = S.EffectiveModsDir;
         if (Directory.Exists(dir))
         {
-            foreach (var f in Directory.GetFiles(dir, "*.jar").OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
-                installed.Add(new InstalledMod(Path.GetFileName(f), $"{new FileInfo(f).Length / 1024} КБ", f));
+            var files = Directory.GetFiles(dir, "*.jar").Concat(Directory.GetFiles(dir, "*.jar.disabled"))
+                .OrderBy(x => Path.GetFileName(x), StringComparer.OrdinalIgnoreCase);
+            foreach (var f in files) installed.Add(ReadMod(f));
         }
         InstalledTitle.Text = $"Установленные ({installed.Count})";
+    }
+
+    static InstalledMod ReadMod(string path)
+    {
+        var file = Path.GetFileName(path);
+        var enabled = !file.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+        string title = Regex.Replace(file, @"\.jar(\.disabled)?$", "", RegexOptions.IgnoreCase);
+        string version = null;
+        ImageSource icon = null;
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var zip = new ZipArchive(fs, ZipArchiveMode.Read);
+            var e = zip.GetEntry("fabric.mod.json");
+            if (e != null)
+            {
+                JsonNode j;
+                using (var st = e.Open()) j = JsonNode.Parse(st, null, new System.Text.Json.JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip });
+                var nm = (string)j?["name"];
+                if (!string.IsNullOrWhiteSpace(nm) && !nm.StartsWith("${")) title = nm;
+                version = (string)j?["version"];
+                string iconPath = null;
+                var ic = j?["icon"];
+                if (ic is JsonValue) iconPath = (string)ic;
+                else if (ic is JsonObject io)
+                {
+                    int best = -1;
+                    foreach (var kv in io)
+                        if (int.TryParse(kv.Key, out var sz) && sz > best) { best = sz; iconPath = (string)kv.Value; }
+                }
+                if (iconPath != null)
+                {
+                    var ie = zip.GetEntry(iconPath.TrimStart('/'));
+                    if (ie != null)
+                    {
+                        using var ist = ie.Open();
+                        var ms = new MemoryStream();
+                        ist.CopyTo(ms);
+                        ms.Position = 0;
+                        var bi = new BitmapImage();
+                        bi.BeginInit();
+                        bi.StreamSource = ms;
+                        bi.CacheOption = BitmapCacheOption.OnLoad;
+                        bi.DecodePixelWidth = 96;
+                        bi.EndInit();
+                        bi.Freeze();
+                        icon = bi;
+                    }
+                }
+            }
+        }
+        catch { }
+        var info = (version != null && !version.StartsWith("${") ? version + " · " : "") + (enabled ? "включён" : "выключен");
+        return new InstalledMod { FileName = file, Path = path, Title = title, Info = info, Icon = icon, Enabled = enabled };
+    }
+
+    void ModToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var m = (InstalledMod)((FrameworkElement)sender).DataContext;
+        try
+        {
+            var np = m.Enabled ? m.Path + ".disabled" : Regex.Replace(m.Path, @"\.disabled$", "", RegexOptions.IgnoreCase);
+            File.Move(m.Path, np);
+        }
+        catch (Exception ex) { ModStatus.Text = "Не удалось переключить: " + ex.Message; }
+        RefreshInstalled();
     }
 
     void ModDelete_Click(object sender, RoutedEventArgs e)
@@ -298,7 +346,6 @@ public partial class MainWindow : Window
     // ---------- папки и настройки ----------
     void ApplySettingsFromUi()
     {
-        S.Nick = NickBox.Text.Trim();
         S.RamGb = (int)RamSlider.Value;
         S.ExtraJvm = ExtraJvmBox.Text.Trim();
         var gd = GameDirBox.Text.Trim();

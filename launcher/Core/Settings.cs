@@ -19,6 +19,8 @@ public sealed class Settings
     public int Launches { get; set; }
     public double PlayMinutes { get; set; }
     public string LastPlayed { get; set; } = "";
+    public string AiKey { get; set; } = "";
+    public string AiModel { get; set; } = "claude-sonnet-5-5";
     public string ExtraJvm { get; set; } = "";
     public Dictionary<string, bool> Modules { get; set; } = new();
 

@@ -42,6 +42,10 @@ public partial class MainWindow : Window
 
         ready = true;
         RefreshAll();
+        curPage = PagePlay;
+        Opacity = 0;
+        Loaded += (_, _) => Animations.WindowIn(this);
+        PreviewKeyDown += (_, a) => { if (a.Key == Key.Escape && Overlay.Visibility == Visibility.Visible) { CloseOverlay(); a.Handled = true; } };
     }
 
     // ---------- окно ----------
@@ -52,12 +56,19 @@ public partial class MainWindow : Window
     void Min_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void Close_Click(object sender, RoutedEventArgs e) => Close();
 
+    FrameworkElement curPage;
+
     void ShowPage(string tag)
     {
-        PagePlay.Visibility = tag == "Play" ? Visibility.Visible : Visibility.Collapsed;
-        PageMods.Visibility = tag == "Mods" ? Visibility.Visible : Visibility.Collapsed;
-        PageSettings.Visibility = tag == "Settings" ? Visibility.Visible : Visibility.Collapsed;
-        PageProfile.Visibility = tag == "Profile" ? Visibility.Visible : Visibility.Collapsed;
+        FrameworkElement target = tag switch
+        {
+            "Play" => PagePlay, "Mods" => PageMods, "Settings" => PageSettings, _ => PageProfile
+        };
+        foreach (var p in new FrameworkElement[] { PagePlay, PageMods, PageSettings, PageProfile })
+            if (p != target) p.Visibility = Visibility.Collapsed;
+        target.Visibility = Visibility.Visible;
+        if (target != curPage) Animations.PageIn(target);
+        curPage = target;
         if (tag == "Mods")
         {
             RefreshInstalled();
@@ -157,7 +168,7 @@ public partial class MainWindow : Window
     {
         Dispatcher.Invoke(() =>
         {
-            Prog.Value = v;
+            Animations.Smooth(Prog, v);
             StatusText.Text = text;
         });
     }
@@ -177,7 +188,7 @@ public partial class MainWindow : Window
         S.Save();
         var startedAt = DateTime.Now;
         PlayBtn.IsEnabled = false;
-        Prog.Value = 0;
+        Animations.Smooth(Prog, 0);
         LogBox.Clear();
         try
         {
@@ -194,7 +205,7 @@ public partial class MainWindow : Window
                 S.Save();
                 PlayBtn.Content = "ИГРАТЬ";
                 PlayBtn.IsEnabled = true;
-                Prog.Value = 0;
+                Animations.Smooth(Prog, 0);
             });
             p.BeginOutputReadLine();
             p.BeginErrorReadLine();

@@ -18,7 +18,7 @@ jobs:
       - name: Publish
         run: dotnet publish launcher/UntilitsLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out
       - name: Publish small (needs .NET 8 Desktop Runtime)
-        run: dotnet publish launcher/UntilitsLauncher.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out-small
+        run: dotnet publish launcher/UntilitsLauncher.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out-small
       - uses: actions/upload-artifact@v4
         with: { name: UntilitsLauncher, path: out/UntilitsLauncher.exe }
       - name: Commit exe

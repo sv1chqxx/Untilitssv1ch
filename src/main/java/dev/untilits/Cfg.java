@@ -197,7 +197,7 @@ public final class Cfg {
         D.kaPrio = clamp(D.kaPrio, 0, 2);
         D.aimDist = clamp(D.aimDist, 1, 6);
         D.aimFov = clamp(D.aimFov, 10, 180);
-        D.aimStrength = clamp(D.aimStrength, 10, 100);
+        D.aimStrength = clamp(D.aimStrength, 10, 200);
         D.trigDist = clamp(D.trigDist, 1, 6);
         D.shiftDelay = clamp(D.shiftDelay, 0, 500); D.shiftHold = clamp(D.shiftHold, 20, 600); D.awMinutes = clamp(D.awMinutes, 1, 120);
         D.vmPose = clamp(D.vmPose, 0, 6); D.pType = clamp(D.pType, 0, 6); D.pColorMode = clamp(D.pColorMode, 0, 1); D.pHue = clamp(D.pHue, 0, 360);

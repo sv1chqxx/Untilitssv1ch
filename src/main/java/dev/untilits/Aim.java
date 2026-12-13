@@ -202,14 +202,14 @@ public final class Aim {
                 if (Math.hypot(yd, pd) <= d.aimFov) {
                     float k = d.aimStrength / 100f;
                     // усиление движения мыши в сторону цели + лёгкое подтягивание к точке; без движения мыши ничего не происходит
-                    float ey = (dy * yd > 0) ? dy * (0.6f + 1.4f * k) : -dy * 0.35f * k;
+                    float ey = (dy * yd > 0) ? dy * (0.8f + 1.6f * k) : -dy * 0.35f * k;
                     if (dy * yd > 0) ey = Math.signum(yd) * Math.min(Math.abs(ey), Math.abs(yd));
-                    ey += yd * 0.16f * k;
+                    ey += yd * 0.24f * Math.min(k, 1.5f);
                     mc.player.setYaw(yaw + ey);
                     if (d.aimVert) {
-                        float ep = (dp * pd > 0) ? dp * (0.5f + 0.9f * k) : -dp * 0.2f * k;
+                        float ep = (dp * pd > 0) ? dp * (0.6f + 1.2f * k) : -dp * 0.2f * k;
                         if (dp * pd > 0) ep = Math.signum(pd) * Math.min(Math.abs(ep), Math.abs(pd));
-                        ep += pd * 0.12f * k;
+                        ep += pd * 0.18f * Math.min(k, 1.5f);
                         mc.player.setPitch(MathHelper.clamp(pitch + ep, -90f, 90f));
                     }
                 }

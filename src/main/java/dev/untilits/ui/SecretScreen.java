@@ -172,7 +172,7 @@ public final class SecretScreen extends UiScreen {
                 items.add(feat("aimOn", "AimAssist"));
                 items.add(new Slider("Дистанция", 1, 6, 1, " бл.", () -> d.aimDist, v -> d.aimDist = v));
                 items.add(new Slider("FOV", 10, 180, 10, "°", () -> d.aimFov, v -> d.aimFov = v));
-                items.add(new Slider("Сила", 10, 100, 10, "%", () -> d.aimStrength, v -> d.aimStrength = v));
+                items.add(new Slider("Сила", 10, 200, 10, "%", () -> d.aimStrength, v -> d.aimStrength = v));
                 items.add(new Toggle("Игроки", () -> d.aimPlayers, v -> d.aimPlayers = v));
                 items.add(new Toggle("Мобы", () -> d.aimMobs, v -> d.aimMobs = v));
                 items.add(new Toggle("По вертикали", () -> d.aimVert, v -> d.aimVert = v));

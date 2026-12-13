@@ -201,13 +201,15 @@ public final class Aim {
                 float yd = MathHelper.wrapDegrees(a[0] - yaw), pd = a[1] - pitch;
                 if (Math.hypot(yd, pd) <= d.aimFov) {
                     float k = d.aimStrength / 100f;
-                    float ey = (dy * yd > 0) ? dy * 0.9f * k : -dy * 0.35f * k;
-                    ey = Math.signum(yd) * Math.min(Math.abs(ey), Math.abs(yd));
-                    if (dy * yd <= 0) ey = -dy * 0.35f * k;
+                    // усиление движения мыши в сторону цели + лёгкое подтягивание к точке; без движения мыши ничего не происходит
+                    float ey = (dy * yd > 0) ? dy * (0.6f + 1.4f * k) : -dy * 0.35f * k;
+                    if (dy * yd > 0) ey = Math.signum(yd) * Math.min(Math.abs(ey), Math.abs(yd));
+                    ey += yd * 0.16f * k;
                     mc.player.setYaw(yaw + ey);
                     if (d.aimVert) {
-                        float ep = (dp * pd > 0) ? dp * 0.6f * k : -dp * 0.2f * k;
+                        float ep = (dp * pd > 0) ? dp * (0.5f + 0.9f * k) : -dp * 0.2f * k;
                         if (dp * pd > 0) ep = Math.signum(pd) * Math.min(Math.abs(ep), Math.abs(pd));
+                        ep += pd * 0.12f * k;
                         mc.player.setPitch(MathHelper.clamp(pitch + ep, -90f, 90f));
                     }
                 }
@@ -222,9 +224,13 @@ public final class Aim {
         Cfg.Data d = Cfg.D;
         if (!(mc.crosshairTarget instanceof EntityHitResult hit) || hit.getType() != HitResult.Type.ENTITY) return;
         Entity e = hit.getEntity();
-        if (!(e instanceof LivingEntity le) || !ok(mc, le, d.trigPlayers, d.trigMobs) || shielded(le)) return;
+        if (!(e instanceof LivingEntity le) || !ok(mc, le, d.trigPlayers, d.trigMobs)) return;
+        boolean axe = mc.player.getMainHandStack().getItem() instanceof net.minecraft.item.AxeItem;
+        // режим 2: топором бьём по щиту, чтобы его выбить; в остальных режимах щит пропускается
+        if (le.isBlocking() && !(d.trigMode == 2 && axe)) { if (shielded(le)) return; }
         if (mc.player.squaredDistanceTo(e) > (double) d.trigDist * d.trigDist) return;
-        if (d.trigCrit && !(mc.player.fallDistance > 0 && !mc.player.isOnGround() && !mc.player.isClimbing() && !mc.player.isTouchingWater())) return;
+        if (d.trigMode == 3 && !mc.player.isSprinting()) return; // режим «Спринт-удар»: бьёт только на бегу (больше отбрасывание)
+        if ((d.trigCrit || d.trigMode == 1) && !(mc.player.fallDistance > 0 && !mc.player.isOnGround() && !mc.player.isClimbing() && !mc.player.isTouchingWater())) return;
         // Standard vanilla cooldown only. No randomized timing or anti-cheat evasion logic.
         if (mc.player.getAttackCooldownProgress(0.5f) < 0.92f) return;
         mc.interactionManager.attackEntity(mc.player, e);

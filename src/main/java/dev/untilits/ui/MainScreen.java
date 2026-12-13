@@ -43,6 +43,8 @@ public final class MainScreen extends UiScreen {
     private List<Item> pItems = new ArrayList<>();
     private int scrollMain, scrollP;
     private float panelA, openA;
+    private float tabT = 1f, selY = -1f;
+    private int shownTab = -1;
     private long lastNs = System.nanoTime();
     private static float frameDt = 0.016f;
     private int dw = PW;
@@ -752,13 +754,18 @@ public final class MainScreen extends UiScreen {
         // Отдельная навигационная колонка в стиле присланного Panel GUI.
         int sideX = px + 8, sideY = py + 46, sideW = 112, sideH = ph - 68;
         Gfx.round(c, sideX, sideY, sideW, sideH, 9, 0x17101018);
+        if (shownTab != tab) { shownTab = tab; tabT = 0f; }
+        tabT = Math.min(1f, tabT + frameDt * 3.2f);
+        float wantY = sideY + 7 + tab * 29;
+        if (selY < 0) selY = wantY;
+        selY += (wantY - selY) * Math.min(1f, frameDt * 14f);
+        Gfx.round(c, sideX + 6, Math.round(selY), sideW - 12, 23, 7, Gfx.withAlpha(acc, 68));
+        Gfx.round(c, sideX + 6, Math.round(selY) + 5, 2, 13, 1, acc);
         for (int i = 0; i < TABS.length; i++) {
             int by = sideY + 7 + i * 29;
             boolean sel = i == tab;
             boolean hov = mx >= sideX + 6 && mx < sideX + sideW - 6 && my >= by && my < by + 25;
-            Gfx.round(c, sideX + 6, by, sideW - 12, 23, 7,
-                    sel ? Gfx.withAlpha(acc, 68) : (hov ? 0x20FFFFFF : 0x08000000));
-            if (sel) Gfx.round(c, sideX + 6, by + 5, 2, 13, 1, acc);
+            if (!sel) Gfx.round(c, sideX + 6, by, sideW - 12, 23, 7, hov ? 0x20FFFFFF : 0x08000000);
             Gfx.text(c, TABS[i], sideX + 12, by + 8, sel ? 0xFFFFFFFF : Gfx.DIM);
         }
 
@@ -774,7 +781,18 @@ public final class MainScreen extends UiScreen {
         Gfx.text(c, count, contentX(), py + 39, Gfx.withAlpha(acc, 235));
 
         c.enableScissor(contentX() - 3, vy0() - 2, px + pw - 5, vy1() + 2);
-        for (Plate p : plates) if (p.y + p.h > vy0() - 2 && p.y < vy1() + 2) p.draw(c, mx, my);
+        int pi = 0;
+        for (Plate p : plates) {
+            if (p.y + p.h > vy0() - 2 && p.y < vy1() + 2) {
+                float e = ease(Math.max(0f, Math.min(1f, tabT * 1.8f - pi * 0.06f)));
+                float dx = (1f - e) * 14f;
+                c.getMatrices().pushMatrix();
+                c.getMatrices().translate(dx, 0f);
+                p.draw(c, mx, my);
+                c.getMatrices().popMatrix();
+                pi++;
+            }
+        }
         c.disableScissor();
         int ms = maxScrollMain();
         if (ms > 0) {

@@ -127,6 +127,7 @@ public final class Cfg {
         public int jcMode, jcSize = 100, jcColor;
         public boolean killCam;
         public boolean aimOn, aimPlayers = true, aimMobs, aimVert = true, trigOn, trigCrit, trigPlayers = true, trigMobs;
+        public int trigMode, trigShieldBreak;
         public int aimDist = 3, aimFov = 60, aimStrength = 50, trigDist = 3;
         public boolean skipShield = true, kaOn, kaNeuro = true, kaPlayers = true, kaHostile = true, kaAnimals, kaWalls, kaRotate = true, kaCritOnly;
         public int kaMode, kaRange = 3, kaFov = 360, kaPrio, kaSpeed = 3;
@@ -196,6 +197,7 @@ public final class Cfg {
         D.aimFov = clamp(D.aimFov, 10, 180);
         D.aimStrength = clamp(D.aimStrength, 10, 100);
         D.trigDist = clamp(D.trigDist, 1, 6);
+        D.trigMode = clamp(D.trigMode, 0, 3);
         D.jcColor = clamp(D.jcColor, 0, 3);
         D.jcMode = clamp(D.jcMode, 0, 5);
         D.jcSize = clamp(D.jcSize, 50, 220);

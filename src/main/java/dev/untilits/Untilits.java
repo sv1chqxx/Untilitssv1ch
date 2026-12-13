@@ -34,7 +34,7 @@ public final class Untilits implements ClientModInitializer {
             return;
         }
         Cfg.load();
-        ModuleSync.apply();
+        // ModuleSync.apply() убран: он перезаписывал сохранённые функции файлом лаунчера
 
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.untilits.menu", GLFW.GLFW_KEY_P,

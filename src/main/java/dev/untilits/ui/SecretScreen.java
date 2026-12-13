@@ -181,6 +181,7 @@ public final class SecretScreen extends UiScreen {
                 items.add(feat("trigOn", "TriggerBot"));
                 items.add(new Slider("Дистанция", 1, 6, 1, " бл.", () -> d.trigDist, v -> d.trigDist = v));
                 items.add(new Toggle("Только криты", () -> d.trigCrit, v -> d.trigCrit = v));
+                items.add(new Cycle("Режим удара", () -> new String[]{"Стандарт", "Криты", "Топор по щиту", "Спринт-удар"}[d.trigMode], () -> d.trigMode = (d.trigMode + 1) % 4));
                 items.add(new Toggle("Игроки", () -> d.trigPlayers, v -> d.trigPlayers = v));
                 items.add(new Toggle("Мобы", () -> d.trigMobs, v -> d.trigMobs = v));
             }

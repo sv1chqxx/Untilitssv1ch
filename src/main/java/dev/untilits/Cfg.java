@@ -132,6 +132,8 @@ public final class Cfg {
         public boolean skipShield = true, kaOn, kaNeuro = true, kaPlayers = true, kaHostile = true, kaAnimals, kaWalls, kaRotate = true, kaCritOnly;
         public int kaMode, kaRange = 3, kaFov = 360, kaPrio, kaSpeed = 3;
         public boolean fullbright, bpsHud, clockHud, distHud, comboHud;
+        public boolean shiftOn, awOn, awSkipPortable = true, fakeOn, partOn, pAtk = true, pTotem = true, pThrow, pMove, pIdle, pRot = true, pGlow = true, tPhys = true, t3d = true;
+        public int shiftDelay = 40, shiftHold = 120, awMinutes = 10, vmPose, pType, pColorMode, pHue = 200, pSpeed = 100, pSize = 100, pCntAtk = 8, pCntThrow = 6, pCntIdle = 2, pIdleR = 3, pYf = 60, tCol, tHue = 120, tCnt = 40, tSize = 100, tSpeed = 100, tLife = 100;
         public boolean hungerBar = true, crossOn, toggleSprint, reachHud;
         public int crossSize = 100, crossGap = 3;
         public boolean noHurtCam, blockOutline, swingOn;
@@ -197,6 +199,11 @@ public final class Cfg {
         D.aimFov = clamp(D.aimFov, 10, 180);
         D.aimStrength = clamp(D.aimStrength, 10, 100);
         D.trigDist = clamp(D.trigDist, 1, 6);
+        D.shiftDelay = clamp(D.shiftDelay, 0, 500); D.shiftHold = clamp(D.shiftHold, 20, 600); D.awMinutes = clamp(D.awMinutes, 1, 120);
+        D.vmPose = clamp(D.vmPose, 0, 6); D.pType = clamp(D.pType, 0, 6); D.pColorMode = clamp(D.pColorMode, 0, 1); D.pHue = clamp(D.pHue, 0, 360);
+        D.pSpeed = clamp(D.pSpeed, 20, 300); D.pSize = clamp(D.pSize, 30, 300); D.pCntAtk = clamp(D.pCntAtk, 1, 40); D.pCntThrow = clamp(D.pCntThrow, 1, 40);
+        D.pCntIdle = clamp(D.pCntIdle, 1, 10); D.pIdleR = clamp(D.pIdleR, 1, 10); D.pYf = clamp(D.pYf, 0, 100);
+        D.tCol = clamp(D.tCol, 0, 2); D.tHue = clamp(D.tHue, 0, 360); D.tCnt = clamp(D.tCnt, 5, 120); D.tSize = clamp(D.tSize, 30, 300); D.tSpeed = clamp(D.tSpeed, 20, 300); D.tLife = clamp(D.tLife, 30, 300);
         D.trigMode = clamp(D.trigMode, 0, 3);
         D.jcColor = clamp(D.jcColor, 0, 3);
         D.jcMode = clamp(D.jcMode, 0, 5);

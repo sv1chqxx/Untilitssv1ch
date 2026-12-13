@@ -164,7 +164,7 @@ public final class Kill3D {
                 float maxY = Math.max(Math.max(f.ys[0], f.ys[1]), Math.max(f.ys[2], f.ys[3])) * s;
                 if (maxY - minY < 0.8f) continue;
                 int y0 = Math.max(0, (int) Math.floor(minY)), y1 = Math.min(sh - 1, (int) Math.ceil(maxY));
-                int step = Math.max(1, Math.min(3, (y1 - y0) / 70));
+                int step = Math.max(1, (y1 - y0) / 26);
                 for (int y = y0; y <= y1; y += step) {
                     double yc = (y + 0.5 * step) / s, lo = 1e9, hi = -1e9;
                     for (int e = 0; e < 4; e++) {
@@ -220,7 +220,33 @@ public final class Kill3D {
         }
     }
 
-    // ---------------- автобус
+    // ---------------- автобус: один большой блок с надписями, человечек уносит тело
+
+    private static void label(DrawContext c, Frame f, double[] o, double[] a, double[] n, double halfL, String text, int fg, int bg) {
+        double[] p0 = f.w(o[0], o[1], o[2]), pn = f.w(o[0] + n[0], o[1] + n[1], o[2] + n[2]);
+        if ((pn[0] - p0[0]) * (Projector.camX() - p0[0]) + (pn[1] - p0[1]) * (Projector.camY() - p0[1]) + (pn[2] - p0[2]) * (Projector.camZ() - p0[2]) <= 0) return;
+        int w = Gfx.tw(text) + 8, h = 12;
+        double halfH = halfL * h / w;
+        float[][] q = new float[4][3];   // TL, TR, BL, BR (по локальной оси a)
+        double[][] pts = {
+                {o[0] - a[0] * halfL, o[1] + halfH, o[2] - a[2] * halfL}, {o[0] + a[0] * halfL, o[1] + halfH, o[2] + a[2] * halfL},
+                {o[0] - a[0] * halfL, o[1] - halfH, o[2] - a[2] * halfL}, {o[0] + a[0] * halfL, o[1] - halfH, o[2] + a[2] * halfL}};
+        for (int i = 0; i < 4; i++) {
+            double[] wp = f.w(pts[i][0], pts[i][1], pts[i][2]);
+            if (!Projector.project(wp[0], wp[1], wp[2], q[i])) return;
+        }
+        // текст всегда читается слева направо на экране
+        int L = q[0][0] <= q[1][0] ? 0 : 1, R = 1 - L, BL = L + 2;
+        float ex = (q[R][0] - q[L][0]) / w, ey = (q[R][1] - q[L][1]) / w;
+        float fx2 = (q[BL][0] - q[L][0]) / h, fy2 = (q[BL][1] - q[L][1]) / h;
+        if (Math.abs(ex) + Math.abs(ey) < 0.02f) return;
+        var mx = c.getMatrices();
+        mx.pushMatrix();
+        mx.mul(new org.joml.Matrix3x2f(ex, ey, fx2, fy2, q[L][0], q[L][1]));
+        c.fill(0, 0, w, h, bg);
+        Gfx.text(c, text, 4, 2, fg);
+        mx.popMatrix();
+    }
 
     private static void bus(DrawContext c, MinecraftClient mc, Scene s, double t) {
         double kk = (s.dur / 1000.0) / 9.0;
@@ -228,82 +254,61 @@ public final class Kill3D {
         double yaw = s.yaw;
         double fx = Math.sin(yaw), fz = Math.cos(yaw);
         double sx = Math.cos(yaw), sz = -Math.sin(yaw);
-        double cx = s.x + sx * 4.0, cz = s.z + sz * 4.0, gy = s.y;
+        double cx = s.x + sx * 4.6, cz = s.z + sz * 4.6, gy = s.y;
         double dist;
-        if (u < 2.0) dist = -30 * Math.pow(1 - u / 2.0, 3);
-        else if (u < 7.5) dist = 0;
-        else dist = 42 * Math.pow(seg(u, 7.5, 9.0), 2);
+        if (u < 2.0) dist = -34 * Math.pow(1 - u / 2.0, 3);
+        else if (u < 7.4) dist = 0;
+        else dist = 46 * Math.pow(seg(u, 7.4, 9.0), 2);
         double bx = cx + fx * dist, bz = cz + fz * dist;
-        boolean moving = u < 2.0 || u > 7.5;
-        Frame bf = new Frame(bx, gy + (moving ? Math.sin(t * 22) * 0.02 : 0), bz, yaw, 0);
+        boolean moving = u < 2.0 || u > 7.4;
+        Frame bf = new Frame(bx, gy + (moving ? Math.sin(t * 20) * 0.015 : 0), bz, yaw, 0);
         Mesh m = new Mesh();
-        m.box(bf, 0, 1.45, 0, 1.2, 1.05, 3.5, 0, 0, 0, 0, 0x4A4F54);      // кузов серый
-        m.box(bf, 0, 2.6, 0, 1.2, .08, 3.5, 0, 0, 0, 0, 0x26292C);         // крыша чёрная
-        m.box(bf, 0, .95, 0, 1.22, .07, 3.52, 0, 0, 0, 0, 0x121416);       // чёрная полоса
-        m.box(bf, 0, .38, 0, 1.2, .1, 3.55, 0, 0, 0, 0, 0x1C1E20);         // бампер
-        for (int side = -1; side <= 1; side += 2) {
-            double wx = side * 1.215;
-            for (int i = 0; i < 3; i++) m.box(bf, wx, 1.75, -2.2 + i * 1.3, .02, .38, .5, 0, 0, 0, 0, 0x2E3A44);
-            for (int zz = -1; zz <= 1; zz += 2) m.box(bf, side * 1.2, .45, zz * 2.2, .16, .45, .45, 0, 0, 0, 0, 0x0E0E0F);
-        }
-        m.box(bf, 0, 1.75, 3.52, 1.0, .42, .02, 0, 0, 0, 0, 0x2E3A44);
-        m.box(bf, -.8, .8, 3.53, .2, .12, .02, 0, 0, 0, 0, 0xFFF1B8);
-        m.box(bf, .8, .8, 3.53, .2, .12, .02, 0, 0, 0, 0, 0xFFF1B8);
-        double door = ease(seg(u, 2.0, 2.6)) - ease(seg(u, 7.0, 7.5));
-        m.box(bf, -1.22, 1.3, 2.3 + door * 1.0, .02, .95, .45, 0, 0, 0, 0, 0x1A1C1E);
-
-        double[] doorW = bf.w(-1.7, 0, 2.3), exitW = bf.w(-1.3, 0, 2.3), inW = bf.w(-0.3, 0, 2.3);
+        m.box(bf, 0, 1.45, 0, 1.25, 1.3, 3.6, 0, 0, 0, 0, 0x4D535A);   // один большой блок
+        // человечек
+        double[] doorW = bf.w(-1.5, 0, 0);
         double vx = s.x, vz = s.z;
-        double dx = doorW[0] - vx, dz = doorW[2] - vz;
+        double dx = vx - doorW[0], dz = vz - doorW[2];
         double dl = Math.max(0.01, Math.sqrt(dx * dx + dz * dz));
         double ux = dx / dl, uz = dz / dl;
-        double travelYaw = Math.atan2(ux, uz);
-        double perpX = -uz, perpZ = ux;
-        double carry = ease(seg(u, 4.2, 6.4)), enter = ease(seg(u, 6.4, 7.0));
-        double cpx = lerp(vx, doorW[0], carry), cpz = lerp(vz, doorW[2], carry);
-        cpx = lerp(cpx, inW[0], enter); cpz = lerp(cpz, inW[2], enter);
-        boolean carrying = u > 4.2 && u < 7.0;
+        double outYaw = Math.atan2(ux, uz), backYaw = outYaw + Math.PI;
+        double stopX = vx - ux * 0.75, stopZ = vz - uz * 0.75;      // где человечек встаёт у тела
+        double carryYaw = outYaw + Math.PI / 2;
+        double walkOut = seg(u, 2.4, 4.2), pick = ease(seg(u, 4.2, 5.0)), walkBack = seg(u, 5.0, 6.8), enter = seg(u, 6.8, 7.2);
+        double mx0 = lerp(doorW[0], stopX, walkOut), mz0 = lerp(doorW[2], stopZ, walkOut);
+        mx0 = lerp(mx0, doorW[0], walkBack); mz0 = lerp(mz0, doorW[2], walkBack);
         corpseFrame = null;
-        if (u < 7.0) {
-            double lift = carrying ? 0.12 : 0;
-            Frame cf = new Frame(cpx, gy + lift, cpz, travelYaw, 0);
-            double leg = carrying ? Math.sin(t * 12) * 0.35 : 0;
-            figure(m, cf, s.shirt, s.pants, 0xC68E63, leg, 0, false);
-            corpseFrame = cf;
-        }
-        if (u > 2.2 && u < 7.0) {
-            double run = ease(seg(u, 2.2, 3.6));
-            for (int who = 0; who < 2; who++) {
-                double off = who == 0 ? 0.62 : -0.62;
-                double tx = cpx + perpX * off, tz = cpz + perpZ * off;
-                double px = lerp(exitW[0], tx, run), pz = lerp(exitW[2], tz, run);
-                boolean walk = u < 3.6 || carrying;
-                double swing = walk ? Math.sin(t * 12 + who * Math.PI) * 0.7 : 0;
-                double face = u < 3.6 ? Math.atan2(tx - exitW[0], tz - exitW[2]) : travelYaw;
-                double arms = u > 3.4 ? -1.2 : swing;
-                figure(m, new Frame(px, gy, pz, face, 0), who == 0 ? 0x5B6B3A : 0x4E5D32, 0x434F2A, 0xE0AC84, swing, arms, true);
+        if (u > 2.4 && u < 7.2) {
+            boolean walking = u < 4.2 || u > 5.0;
+            double yawM = u < 4.6 ? outYaw : backYaw;
+            double sw = walking ? Math.sin(t * 9) * 0.65 : 0;
+            double arms = pick > 0.05 && u < 7.0 ? -2.3 * pick : sw;
+            double vis = enter > 0 ? 1 - enter : 1;
+            if (vis > 0.15) figure(m, new Frame(mx0, gy, mz0, yawM, 0), 0x5B6B3A, 0x434F2A, 0xE0AC84, sw, arms, true);
+            // тело: лежит -> на плечах -> внутри
+            double cxp, cyp, czp;
+            double carryOx = mx0 + 0.95 * Math.sin(carryYaw), carryOz = mz0 + 0.95 * Math.cos(carryYaw);
+            cxp = lerp(vx, carryOx, pick); cyp = lerp(gy + 0.22, gy + 1.55, pick); czp = lerp(vz, carryOz, pick);
+            if (vis > 0.15) {
+                Frame cf = new Frame(cxp, cyp, czp, carryYaw, -Math.PI / 2);
+                figure(m, cf, s.shirt, s.pants, 0xC68E63, 0, 0, false);
+                corpseFrame = cf;
             }
+        } else if (u <= 2.4) {
+            Frame cf = new Frame(vx, gy + 0.22, vz, carryYaw, -Math.PI / 2);
+            figure(m, cf, s.shirt, s.pants, 0xC68E63, 0, 0, false);
+            corpseFrame = cf;
         }
         m.draw(c);
 
-        // надпись ТЦК на борту, видимом камере
-        for (int side = -1; side <= 1; side += 2) {
-            double[] ctr = bf.w(side * 1.24, 1.45, -0.6), o0 = bf.w(0, 0, 0), o1 = bf.w(side, 0, 0);
-            double nx = o1[0] - o0[0], nz = o1[2] - o0[2];
-            if (nx * (Projector.camX() - ctr[0]) + nz * (Projector.camZ() - ctr[2]) <= 0) continue;
-            float[] o = new float[3];
-            if (!Projector.project(ctr[0], ctr[1], ctr[2], o)) continue;
-            float ppb = TargetEsp.pxPerBlock(ctr[0], ctr[1], ctr[2]);
-            if (ppb < 6) continue;
-            var mx = c.getMatrices();
-            mx.pushMatrix();
-            mx.translate(o[0], o[1]);
-            float sc = ppb / 9f;
-            mx.scale(sc, sc);
-            c.fill(-16, -6, 16, 6, 0xCC0A0B0C);
-            Gfx.text(c, "ТЦК", -Gfx.tw("ТЦК") / 2, -4, 0xFFFFD84A);
-            mx.popMatrix();
+        // надписи лежат на гранях блока и не поворачиваются к камере
+        double[] up = {0, 1, 0};
+        for (int sd = -1; sd <= 1; sd += 2) {
+            label(c, bf, new double[]{sd * 1.26, 1.55, 0}, new double[]{0, 0, 1}, new double[]{sd, 0, 0}, 3.0, "ТЦК", 0xFFFFD84A, 0xCC0A0B0C);
+            label(c, bf, new double[]{sd * 1.26, 0.55, 0}, new double[]{0, 0, 1}, new double[]{sd, 0, 0}, 2.4, "ВОЕННЫЙ КОМИССАРИАТ", 0xFFE8E8E8, 0x990A0B0C);
         }
+        label(c, bf, new double[]{0, 1.55, 3.61}, new double[]{1, 0, 0}, new double[]{0, 0, 1}, 1.1, "ТЦК", 0xFFFFD84A, 0xCC0A0B0C);
+        label(c, bf, new double[]{0, 1.55, -3.61}, new double[]{1, 0, 0}, new double[]{0, 0, -1}, 1.1, "ТЦК", 0xFFFFD84A, 0xCC0A0B0C);
+
         if (corpseFrame != null && s.skin != null) {
             double[] hd = corpseFrame.w(0, 1.75, 0);
             float[] o = new float[3];

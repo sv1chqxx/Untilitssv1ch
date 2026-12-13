@@ -81,9 +81,7 @@ public final class CombatFx {
         wasGround = g;
 
         // zoom плавно
-        float target = d.zoomOn && zoomHeld && mc.currentScreen == null ? d.zoomFactor : 1f;
-        zoomK += (target - zoomK) * 0.3f;
-        if (Math.abs(zoomK - target) < 0.01f) zoomK = target;
+        zoomTarget = d.zoomOn && zoomHeld && mc.currentScreen == null ? d.zoomFactor : 1f;
 
         // freelook
         boolean want = d.flOn && lookHeld && mc.currentScreen == null && !Freecam.active;
@@ -91,7 +89,18 @@ public final class CombatFx {
         flActive = want;
     }
 
-    public static float zoom() { return zoomK; }
+    private static float zoomTarget = 1f;
+    private static long zoomNs = System.nanoTime();
+    /** Плавный зум: сглаживание по реальному времени кадра, а не по тикам. */
+    public static float zoom() {
+        long n = System.nanoTime();
+        float dt = Math.min(0.1f, (n - zoomNs) / 1e9f);
+        zoomNs = n;
+        float k = 1f - (float) Math.exp(-dt * 9f);
+        zoomK += (zoomTarget - zoomK) * k;
+        if (Math.abs(zoomK - zoomTarget) < 0.002f) zoomK = zoomTarget;
+        return zoomK;
+    }
 
     public static void look(double dx, double dy) {
         flYaw += (float) dx * 0.15f;

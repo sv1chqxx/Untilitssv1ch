@@ -9,6 +9,7 @@ import dev.untilits.Features;
 import dev.untilits.Gfx;
 import dev.untilits.Notif;
 import dev.untilits.ModSwitch;
+import dev.untilits.Particles;
 import dev.untilits.NoRender;
 import dev.untilits.TargetEsp;
 import dev.untilits.VisualFx;
@@ -160,6 +161,9 @@ public final class MainScreen extends UiScreen {
                 plates.add(plate("Zoom", "zoomOn", def("zoom", "Zoom", this::pZoom)));
                 plates.add(plate("FreeLook", "flOn", null));
                 plates.add(plate("Toggle Sprint", "toggleSprint", null));
+                plates.add(plate("Shift после удара", "shiftOn", def("shift", "Shift после удара", this::pShift)));
+                plates.add(plate("Auto-Way Event", "awOn", def("aw", "Auto-Way Event", this::pAw)));
+                plates.add(plate("Fake Player", "fakeOn", null));
                 plates.add(plate("GUI Scale", () -> MinecraftClient.getInstance().options.getGuiScale().getValue() > 0, v -> { MinecraftClient mc = MinecraftClient.getInstance(); mc.options.getGuiScale().setValue(v ? 3 : 0); mc.onResolutionChanged(); }, def("gui", "GUI Scale", this::pGuiScale)));
                 for (int i = 0; i < 4; i++) plates.add(hk(i));
             }
@@ -179,7 +183,8 @@ public final class MainScreen extends UiScreen {
                 plates.add(plate("Block Outline", "blockOutline", def("outline", "Block Outline", this::pOutline)));
                 plates.add(plate("Hurt Cam", "hurtCam", null));
                 plates.add(plate("Swing Animation", "swingOn", def("swing", "Swing Animation", this::pSwing)));
-                plates.add(plate("View Model", "vmOn", def("vm", "View Model", this::pVm)));
+                plates.add(plate("Партиклы", "partOn", def("part", "Партиклы", this::pPart)));
+                plates.add(plate("Позы руки / View Model", "vmOn", def("vm", "Позы руки / View Model", this::pVm)));
                 plates.add(plate("Item Resize", "itemResize", def("itemsz", "Item Resize", this::pItemSize)));
                 plates.add(plate("Fog Customizer", "fogOn", def("fog", "Fog Customizer", this::pFog)));
                 plates.add(plate("Custom Sky", "skyOn", def("sky", "Custom Sky", this::pSky)));
@@ -292,6 +297,56 @@ public final class MainScreen extends UiScreen {
         return l;
     }
 
+    private List<Item> pShift() {
+        Cfg.Data d = Cfg.D;
+        List<Item> l = new ArrayList<>();
+        l.add(feat("shiftOn", "Shift после удара"));
+        l.add(new Slider("Задержка", 0, 500, 10, " мс", () -> d.shiftDelay, v -> d.shiftDelay = v));
+        l.add(new Slider("Удержание", 20, 600, 10, " мс", () -> d.shiftHold, v -> d.shiftHold = v));
+        return l;
+    }
+
+    private List<Item> pAw() {
+        Cfg.Data d = Cfg.D;
+        List<Item> l = new ArrayList<>();
+        l.add(feat("awOn", "Метки событий из чата"));
+        l.add(new Toggle("Пропускать переносные", () -> d.awSkipPortable, v -> d.awSkipPortable = v));
+        l.add(new Slider("Удалять через", 1, 120, 1, " мин", () -> d.awMinutes, v -> d.awMinutes = v));
+        return l;
+    }
+
+    private List<Item> pPart() {
+        Cfg.Data d = Cfg.D;
+        List<Item> l = new ArrayList<>();
+        l.add(feat("partOn", "Партиклы"));
+        l.add(new Toggle("При ударе", () -> d.pAtk, v -> d.pAtk = v));
+        l.add(new Toggle("При броске", () -> d.pThrow, v -> d.pThrow = v));
+        l.add(new Toggle("При движении", () -> d.pMove, v -> d.pMove = v));
+        l.add(new Toggle("При бездействии", () -> d.pIdle, v -> d.pIdle = v));
+        l.add(new Toggle("При тотеме", () -> d.pTotem, v -> d.pTotem = v));
+        l.add(new Cycle("Тип", () -> Particles.TYPES[d.pType], () -> d.pType = (d.pType + 1) % Particles.TYPES.length));
+        l.add(new Cycle("Цвет", () -> d.pColorMode == 0 ? "Клиент" : "Свой", () -> d.pColorMode = 1 - d.pColorMode));
+        l.add(new Slider("Оттенок", 0, 360, 10, "°", () -> d.pHue, v -> d.pHue = v));
+        l.add(new Slider("Скорость", 20, 300, 10, "%", () -> d.pSpeed, v -> d.pSpeed = v));
+        l.add(new Slider("Размер", 30, 300, 10, "%", () -> d.pSize, v -> d.pSize = v));
+        l.add(new Slider("Сильный Y-фактор", 0, 100, 5, "%", () -> d.pYf, v -> d.pYf = v));
+        l.add(new Slider("Кол-во при ударе", 1, 40, 1, "", () -> d.pCntAtk, v -> d.pCntAtk = v));
+        l.add(new Slider("Кол-во при броске", 1, 40, 1, "", () -> d.pCntThrow, v -> d.pCntThrow = v));
+        l.add(new Slider("Кол-во при бездействии", 1, 10, 1, "", () -> d.pCntIdle, v -> d.pCntIdle = v));
+        l.add(new Slider("Радиус бездействия", 1, 10, 1, " бл", () -> d.pIdleR, v -> d.pIdleR = v));
+        l.add(new Toggle("Вращение", () -> d.pRot, v -> d.pRot = v));
+        l.add(new Toggle("Свечение", () -> d.pGlow, v -> d.pGlow = v));
+        l.add(new Cycle("Тотем: цвет", () -> new String[]{"Стандарт", "Клиент", "Свой"}[d.tCol], () -> d.tCol = (d.tCol + 1) % 3));
+        l.add(new Slider("Тотем: оттенок", 0, 360, 10, "°", () -> d.tHue, v -> d.tHue = v));
+        l.add(new Slider("Тотем: количество", 5, 120, 5, "", () -> d.tCnt, v -> d.tCnt = v));
+        l.add(new Slider("Тотем: размер", 30, 300, 10, "%", () -> d.tSize, v -> d.tSize = v));
+        l.add(new Slider("Тотем: скорость", 20, 300, 10, "%", () -> d.tSpeed, v -> d.tSpeed = v));
+        l.add(new Slider("Тотем: время жизни", 30, 300, 10, "%", () -> d.tLife, v -> d.tLife = v));
+        l.add(new Toggle("Тотем: физика и отскок", () -> d.tPhys, v -> d.tPhys = v));
+        l.add(new Toggle("Тотем: 3D-вращение", () -> d.t3d, v -> d.t3d = v));
+        return l;
+    }
+
     private List<Item> pSwing() {
         Cfg.Data d = Cfg.D;
         List<Item> l = new ArrayList<>();
@@ -303,6 +358,7 @@ public final class MainScreen extends UiScreen {
     private List<Item> pVm() {
         Cfg.Data d = Cfg.D;
         List<Item> l = new ArrayList<>();
+        l.add(new Cycle("Поза руки", () -> new String[]{"Обычная", "Катана", "Блок мечом", "Низкая", "Высокая", "Боком", "Перевёрнутая"}[d.vmPose], () -> d.vmPose = (d.vmPose + 1) % 7));
         l.add(feat("vmOn", "Положение предмета в руке"));
         l.add(new Slider("Вправо / влево", -50, 50, 5, "", () -> d.vmX, v -> d.vmX = v));
         l.add(new Slider("Вверх / вниз", -50, 50, 5, "", () -> d.vmY, v -> d.vmY = v));

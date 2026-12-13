@@ -26,7 +26,8 @@
     "VisualsMixin",
     "FogMixin",
     "SkyMixin",
-    "HeldItemMixin"
+    "HeldItemMixin",
+    "TotemMixin"
   ],
   "injectors": { "defaultRequire": 0 }
 }

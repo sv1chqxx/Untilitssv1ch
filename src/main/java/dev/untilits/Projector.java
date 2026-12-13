@@ -92,4 +92,17 @@ public final class Projector {
         out[1] = (float) ((0.5 - ny * 0.5) * sh);
         return 1;
     }
+
+    /** Проекция отрезка с обрезкой по ближней плоскости: out = {x1,y1,x2,y2}. */
+    public static boolean projectSegment(double x1, double y1, double z1, double x2, double y2, double z2, float[] out) {
+        double d1 = (x1 - px) * fx + (y1 - py) * fy + (z1 - pz) * fz, d2 = (x2 - px) * fx + (y2 - py) * fy + (z2 - pz) * fz;
+        double near = 0.15;
+        if (d1 < near && d2 < near) return false;
+        if (d1 < near) { double t = (near - d1) / (d2 - d1); x1 += (x2 - x1) * t; y1 += (y2 - y1) * t; z1 += (z2 - z1) * t; }
+        else if (d2 < near) { double t = (near - d2) / (d1 - d2); x2 += (x1 - x2) * t; y2 += (y1 - y2) * t; z2 += (z1 - z2) * t; }
+        float[] a = new float[3], b = new float[3];
+        if (!project(x1, y1, z1, a) || !project(x2, y2, z2, b)) return false;
+        out[0] = a[0]; out[1] = a[1]; out[2] = b[0]; out[3] = b[1];
+        return true;
+    }
 }

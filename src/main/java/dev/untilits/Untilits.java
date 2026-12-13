@@ -42,8 +42,9 @@ public final class Untilits implements ClientModInitializer {
 
 
         HudExtra.register();
+        Utility.register();
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
-            if (world.isClient()) { CombatFx.onHit(entity); HudExtra.noteAttack(player, entity); }
+            if (world.isClient()) { CombatFx.onHit(entity); HudExtra.noteAttack(player, entity); Utility.noteAttack(); Particles.onAttack(entity); }
             return net.minecraft.util.ActionResult.PASS;
         });
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) ->
@@ -62,6 +63,8 @@ public final class Untilits implements ClientModInitializer {
             Extras.tick(mc);
             HudModules.tick(mc);
             HudExtra.tick(mc);
+            Utility.tick(mc);
+            Particles.tick(mc);
             DamageFx.tick(mc);
             ChestEsp.tick(mc);
             Binds.tick(mc);
@@ -117,6 +120,7 @@ public final class Untilits implements ClientModInitializer {
                         ChestEsp.render(ctx, mc, tp);
                         Waypoints.render(ctx, mc);
                         HudExtra.renderWorld(ctx, mc);
+                        Particles.render(ctx, mc);
                         TrapTimer.render(ctx, mc);
                         ArmorWatch.renderOverhead(ctx, mc, tp);
                         NameTags.render(ctx, mc, tp);

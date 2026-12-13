@@ -53,15 +53,38 @@ public final class HudExtra {
         if (!(mc.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult bhr) || bhr.getType() != net.minecraft.util.hit.HitResult.Type.BLOCK) return;
         net.minecraft.util.math.BlockPos b = bhr.getBlockPos();
         int col = Gfx.withAlpha(Gfx.hsv(Cfg.D.outlineHue / 360f, 0.7f, 1f), 235);
-        float[][] pts = new float[8][];
-        boolean[] ok = new boolean[8];
-        for (int i = 0; i < 8; i++) {
-            float[] o = new float[3];
-            ok[i] = Projector.project(b.getX() + (i & 1), b.getY() + ((i & 2) >> 1), b.getZ() + ((i & 4) >> 2), o);
-            pts[i] = o;
-        }
+        double e = 0.003, x0 = b.getX() - e, y0 = b.getY() - e, z0 = b.getZ() - e, x1 = b.getX() + 1 + e, y1 = b.getY() + 1 + e, z1 = b.getZ() + 1 + e;
+        double[][] v = new double[8][];
+        for (int i = 0; i < 8; i++) v[i] = new double[]{(i & 1) == 0 ? x0 : x1, (i & 2) == 0 ? y0 : y1, (i & 4) == 0 ? z0 : z1};
         int[][] edges = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
-        for (int[] e : edges) if (ok[e[0]] && ok[e[1]]) TargetEsp.seg(c, pts[e[0]][0], pts[e[0]][1], pts[e[1]][0], pts[e[1]][1], col);
+        float[] o = new float[4];
+        for (int[] ed : edges) {
+            double[] p = v[ed[0]], q = v[ed[1]];
+            if (Projector.projectSegment(p[0], p[1], p[2], q[0], q[1], q[2], o)) line(c, o[0], o[1], o[2], o[3], col);
+        }
+    }
+
+    /** Отрезок с обрезкой по экрану (Лян-Барски), чтобы длинные рёбра вблизи не пропадали. */
+    private static void line(DrawContext c, float x0, float y0, float x1, float y1, int col) {
+        float w = c.getScaledWindowWidth() + 40f, h = c.getScaledWindowHeight() + 40f;
+        float dx = x1 - x0, dy = y1 - y0, t0 = 0f, t1 = 1f;
+        float[] p = {-dx, dx, -dy, dy}, q = {x0 + 20f, w - 20f - x0 + 20f - 20f, y0 + 20f, h - 20f - y0 + 20f - 20f};
+        q[1] = (c.getScaledWindowWidth() + 20f) - x0; q[3] = (c.getScaledWindowHeight() + 20f) - y0;
+        q[0] = x0 + 20f; q[2] = y0 + 20f;
+        for (int i = 0; i < 4; i++) {
+            if (Math.abs(p[i]) < 1e-6f) { if (q[i] < 0) return; continue; }
+            float r = q[i] / p[i];
+            if (p[i] < 0) { if (r > t1) return; if (r > t0) t0 = r; } else { if (r < t0) return; if (r < t1) t1 = r; }
+        }
+        float ax = x0 + dx * t0, ay = y0 + dy * t0, bx = x0 + dx * t1, by = y0 + dy * t1;
+        float len = (float) Math.hypot(bx - ax, by - ay);
+        if (len < 0.5f) return;
+        var m = c.getMatrices();
+        m.pushMatrix();
+        m.translate(ax, ay);
+        m.rotate((float) Math.atan2(by - ay, bx - ax));
+        c.fill(0, -1, (int) Math.ceil(len), 1, col);
+        m.popMatrix();
     }
 
     public static void noteAttack(PlayerEntity p, Entity e) {

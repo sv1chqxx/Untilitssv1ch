@@ -27,7 +27,7 @@ public partial class MainWindow
     readonly ObservableCollection<ChatMsg> chat = new();
     readonly List<(string role, string text)> history = new();
     CoreWebView2Environment wvEnv;
-    WebView2 doomWv, gdzWv;
+    WebView2 doomWv, gdzWv, atlasWv, gameWv;
     string tool;
     bool aiInit;
     string gdzSubject = "algebra";
@@ -48,14 +48,17 @@ public partial class MainWindow
     void OpenTool(string t)
     {
         tool = t;
-        foreach (var g in new FrameworkElement[] { DoomHost, LightView, AiView, GdzView }) g.Visibility = Visibility.Collapsed;
+        foreach (var g in new FrameworkElement[] { DoomHost, LightView, AiView, GdzView, AtlasHost, TheoryView, GameHost }) g.Visibility = Visibility.Collapsed;
         Overlay.Visibility = Visibility.Visible;
         Animations.Fade(Overlay, 250);
         switch (t)
         {
             case "Doom": OvTitle.Text = "Doom"; DoomHost.Visibility = Visibility.Visible; _ = StartDoom(); break;
-            case "Light": OvTitle.Text = "Фонарик"; LightView.Visibility = Visibility.Visible; Light_Move(null, null); break;
+            case "Light": OvTitle.Text = "Фонарик"; LightView.Visibility = Visibility.Visible; LightStart(); break;
             case "Ai": OvTitle.Text = "ИИ помощник"; AiView.Visibility = Visibility.Visible; InitAi(); break;
+            case "Atlas": OvTitle.Text = "Атлас 7 класс"; AtlasHost.Visibility = Visibility.Visible; _ = StartAtlas(); break;
+            case "Theory": OvTitle.Text = "Теоремы · 7 класс"; TheoryView.Visibility = Visibility.Visible; InitTheory(); break;
+            case "Game": OvTitle.Text = "Зацепер"; GameHost.Visibility = Visibility.Visible; _ = StartGame(); break;
             case "Gdz": OvTitle.Text = "ГДЗ · reshutka.ru"; GdzView.Visibility = Visibility.Visible; _ = StartGdz(); break;
         }
     }
@@ -68,6 +71,9 @@ public partial class MainWindow
         // остановить звук Doom
         try { if (doomWv?.CoreWebView2 != null) doomWv.CoreWebView2.Navigate("about:blank"); } catch { }
         try { if (gdzWv?.CoreWebView2 != null && tool != "Gdz") gdzWv.CoreWebView2.Navigate("about:blank"); } catch { }
+        try { if (atlasWv?.CoreWebView2 != null) atlasWv.CoreWebView2.Navigate("about:blank"); } catch { }
+        try { if (gameWv?.CoreWebView2 != null) gameWv.CoreWebView2.Navigate("about:blank"); } catch { }
+        LightStop();
         tool = null;
     }
 
@@ -148,36 +154,144 @@ public partial class MainWindow
         if (gdzWv?.CoreWebView2 != null) GdzGo();
     }
 
-    // ---------- фонарик ----------
-    void Light_Move(object sender, MouseEventArgs e)
+    // ---------- атлас ----------
+    async Task StartAtlas()
     {
-        var p = e != null ? e.GetPosition(LightView) : new Point(LightView.ActualWidth / 2, LightView.ActualHeight / 2);
+        if (atlasWv?.CoreWebView2 == null) atlasWv = await MakeWebView(AtlasHost);
+        if (atlasWv?.CoreWebView2 != null && tool == "Atlas")
+            atlasWv.CoreWebView2.Navigate("https://yandex.ru/search/?text=" + Uri.EscapeDataString("атлас 7 класс география читать онлайн"));
+    }
+
+    // ---------- игра ----------
+    async Task StartGame()
+    {
+        gameWv = await MakeWebView(GameHost);
+        if (gameWv?.CoreWebView2 == null || tool != "Game") return;
+        string html;
+        using (var st = typeof(MainWindow).Assembly.GetManifestResourceStream("zatsep.html"))
+        using (var rd = new StreamReader(st, Encoding.UTF8)) html = rd.ReadToEnd();
+        gameWv.CoreWebView2.NavigationCompleted += async (_, _) =>
+        {
+            try { gameWv.Focus(); await gameWv.CoreWebView2.ExecuteScriptAsync("window.focus();document.getElementById('c')&&document.getElementById('c').focus()"); } catch { }
+        };
+        gameWv.CoreWebView2.NavigateToString(html);
+        gameWv.Focus();
+    }
+
+    // ---------- теоремы ----------
+    static readonly (string sec, string title, string text)[] Theory =
+    {
+        ("Геометрия 7 класс", "Смежные углы", "Сумма смежных углов равна 180°.\nСмежные углы имеют общую сторону, а две другие стороны — дополнительные лучи одной прямой."),
+        ("Геометрия 7 класс", "Вертикальные углы", "Вертикальные углы равны.\nЕсли две прямые пересекаются, то образуются две пары равных вертикальных углов."),
+        ("Геометрия 7 класс", "Первый признак равенства треугольников", "Если две стороны и угол между ними одного треугольника равны соответственно двум сторонам и углу между ними другого, то треугольники равны (по двум сторонам и углу между ними)."),
+        ("Геометрия 7 класс", "Второй признак равенства треугольников", "Если сторона и два прилежащих к ней угла одного треугольника равны соответственно стороне и двум прилежащим к ней углам другого, то треугольники равны (по стороне и двум прилежащим углам)."),
+        ("Геометрия 7 класс", "Третий признак равенства треугольников", "Если три стороны одного треугольника равны соответственно трём сторонам другого, то треугольники равны (по трём сторонам)."),
+        ("Геометрия 7 класс", "Свойства равнобедренного треугольника", "В равнобедренном треугольнике углы при основании равны.\nОбратно: если два угла треугольника равны, то он равнобедренный."),
+        ("Геометрия 7 класс", "Медиана, биссектриса и высота равнобедренного треугольника", "В равнобедренном треугольнике биссектриса, проведённая к основанию, является медианой и высотой."),
+        ("Геометрия 7 класс", "Признаки параллельности прямых", "Две прямые параллельны, если при пересечении их секущей:\n1) накрест лежащие углы равны;\n2) соответственные углы равны;\n3) сумма односторонних углов равна 180°."),
+        ("Геометрия 7 класс", "Свойства углов при параллельных прямых", "Если две параллельные прямые пересечены секущей, то:\n1) накрест лежащие углы равны;\n2) соответственные углы равны;\n3) сумма односторонних углов равна 180°."),
+        ("Геометрия 7 класс", "Сумма углов треугольника", "Сумма углов треугольника равна 180°."),
+        ("Геометрия 7 класс", "Внешний угол треугольника", "Внешний угол треугольника равен сумме двух внутренних углов, не смежных с ним.\nСледствие: он больше каждого из этих внутренних углов."),
+        ("Геометрия 7 класс", "Неравенство треугольника", "Каждая сторона треугольника меньше суммы двух других его сторон: AB < AC + CB."),
+        ("Геометрия 7 класс", "Соотношения между сторонами и углами треугольника", "В треугольнике против большей стороны лежит больший угол, и наоборот: против большего угла лежит большая сторона."),
+        ("Геометрия 7 класс", "Свойства прямоугольного треугольника", "1) Сумма двух острых углов равна 90°.\n2) Катет, лежащий против угла 30°, равен половине гипотенузы.\n3) Если катет равен половине гипотенузы, то противолежащий ему угол равен 30°."),
+        ("Геометрия 7 класс", "Признаки равенства прямоугольных треугольников", "Прямоугольные треугольники равны:\n1) по двум катетам;\n2) по катету и прилежащему острому углу;\n3) по гипотенузе и острому углу;\n4) по гипотенузе и катету."),
+        ("Геометрия 7 класс", "Перпендикуляр и наклонная", "Перпендикуляр, проведённый из точки к прямой, меньше любой наклонной, проведённой из той же точки к этой прямой."),
+        ("Алгебра 7 класс", "Квадрат суммы и квадрат разности", "(a + b)² = a² + 2ab + b²\n(a − b)² = a² − 2ab + b²"),
+        ("Алгебра 7 класс", "Разность квадратов", "a² − b² = (a − b)(a + b)"),
+        ("Алгебра 7 класс", "Куб суммы и куб разности", "(a + b)³ = a³ + 3a²b + 3ab² + b³\n(a − b)³ = a³ − 3a²b + 3ab² − b³"),
+        ("Алгебра 7 класс", "Сумма и разность кубов", "a³ + b³ = (a + b)(a² − ab + b²)\na³ − b³ = (a − b)(a² + ab + b²)"),
+        ("Алгебра 7 класс", "Свойства степеней с натуральным показателем", "aᵐ · aⁿ = aᵐ⁺ⁿ\naᵐ : aⁿ = aᵐ⁻ⁿ (a ≠ 0, m > n)\n(aᵐ)ⁿ = aᵐⁿ\n(ab)ⁿ = aⁿbⁿ\n(a/b)ⁿ = aⁿ/bⁿ (b ≠ 0)\na⁰ = 1 (a ≠ 0)"),
+        ("Алгебра 7 класс", "Линейная функция y = kx + b", "Графиком является прямая.\nk — угловой коэффициент: при k > 0 функция возрастает, при k < 0 убывает, при k = 0 график параллелен оси Ox.\nb — ордината точки пересечения с осью Oy.\nПрямые y = k₁x + b₁ и y = k₂x + b₂ параллельны при k₁ = k₂, b₁ ≠ b₂."),
+        ("Алгебра 7 класс", "Системы уравнений: способ подстановки", "1) Выразить одну переменную через другую из одного уравнения.\n2) Подставить выражение в другое уравнение.\n3) Решить полученное уравнение с одной переменной.\n4) Найти вторую переменную и записать ответ."),
+        ("Алгебра 7 класс", "Системы уравнений: способ сложения", "1) Умножить уравнения на числа так, чтобы коэффициенты при одной из переменных стали противоположными.\n2) Сложить уравнения почленно.\n3) Решить уравнение с одной переменной.\n4) Подставить найденное значение и найти вторую переменную."),
+        ("Алгебра 7 класс", "Одночлены и многочлены", "Одночлен — произведение чисел, переменных и их степеней.\nМногочлен — сумма одночленов.\nСтепень многочлена — наибольшая из степеней входящих в него одночленов (после приведения подобных).\nСложение и вычитание: раскрыть скобки и привести подобные слагаемые.\nУмножение многочлена на многочлен: каждый член первого умножить на каждый член второго и сложить результаты."),
+        ("Алгебра 7 класс", "Разложение на множители", "Способы:\n1) вынесение общего множителя за скобки: ab + ac = a(b + c);\n2) способ группировки: ax + ay + bx + by = (a + b)(x + y);\n3) формулы сокращённого умножения (разность квадратов, квадрат суммы и разности, сумма и разность кубов)."),
+    };
+
+    bool theoryInit;
+
+    void InitTheory()
+    {
+        if (!theoryInit) { theoryInit = true; BuildTheoryList(""); }
+        TheorySearch.Focus();
+    }
+
+    void TheorySearch_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (theoryInit) BuildTheoryList(TheorySearch.Text.Trim());
+    }
+
+    void BuildTheoryList(string q)
+    {
+        TheoryList.Children.Clear();
+        string cur = null;
+        foreach (var t in Theory)
+        {
+            if (q.Length > 0 && t.title.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0 && t.text.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (cur != t.sec)
+            {
+                cur = t.sec;
+                TheoryList.Children.Add(new TextBlock { Text = t.sec.ToUpperInvariant(), Style = (Style)FindResource("Label"), Margin = new Thickness(6, 10, 0, 6) });
+            }
+            var item = t;
+            var b = new Button { Style = (Style)FindResource("Ghost"), HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4), Padding = new Thickness(10, 8, 10, 8) };
+            b.Content = new TextBlock { Text = t.title, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Left };
+            b.Click += (_, _) => { TheoryTitle.Text = item.title; TheoryText.Text = item.text; };
+            TheoryList.Children.Add(b);
+        }
+        if (TheoryTitle.Text.Length == 0) { TheoryTitle.Text = "Выбери тему слева"; TheoryText.Text = ""; }
+    }
+
+    // ---------- фонарик ----------
+    bool lightOn;
+    double lightR = 0, lightW = 0, lightA = 0;
+    bool lightHooked;
+
+    void LightStart()
+    {
+        lightOn = false; lightA = 0; LightBtn.Content = "Включить";
+        if (!lightHooked) { CompositionTarget.Rendering += LightFrame; lightHooked = true; }
+        LightFrame(null, null);
+    }
+
+    void LightStop()
+    {
+        if (lightHooked) { CompositionTarget.Rendering -= LightFrame; lightHooked = false; }
+    }
+
+    void LightToggle_Click(object sender, RoutedEventArgs e)
+    {
+        lightOn = !lightOn;
+        LightBtn.Content = lightOn ? "Выключить" : "Включить";
+    }
+
+    void LightFrame(object sender, EventArgs e)
+    {
+        if (LightView.Visibility != Visibility.Visible) return;
+        double tr = LightRange.Value, tw = tr * (0.35 + LightSpread.Value / 100.0 * 1.4);
+        double ta = lightOn ? 1 : 0;
+        lightR += (tr - lightR) * 0.15; lightW += (tw - lightW) * 0.15; lightA += (ta - lightA) * 0.12;
+        double cx = LightView.ActualWidth / 2, cy = Math.Max(0, LightView.ActualHeight / 2 - 30);
         var br = new RadialGradientBrush
         {
             MappingMode = BrushMappingMode.Absolute,
-            Center = p, GradientOrigin = p, RadiusX = 230, RadiusY = 230
+            Center = new Point(cx, cy), GradientOrigin = new Point(cx, cy), RadiusX = Math.Max(1, lightW), RadiusY = Math.Max(1, lightR)
         };
-        br.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 255, 244, 214), 0));
-        br.GradientStops.Add(new GradientStop(Color.FromArgb(0x30, 0, 0, 0), 0.35));
-        br.GradientStops.Add(new GradientStop(Color.FromArgb(0xF7, 0, 0, 0), 1));
+        byte a0 = (byte)(0x10 + 0xEF * (1 - lightA));
+        br.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(0xFF * (1 - lightA)), 255, 244, 214), 0));
+        br.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(0x40 + 0xBF * (1 - lightA)), 0, 0, 0), 0.45));
+        br.GradientStops.Add(new GradientStop(Color.FromArgb(0xFA, 0, 0, 0), 1));
         LightMask.Fill = br;
     }
 
-    // ---------- ИИ помощник ----------
+    // ---------- ИИ помощник (бесплатный публичный сервис Pollinations, без ключа) ----------
     void InitAi()
     {
         if (aiInit) return;
         aiInit = true;
         AiList.ItemsSource = chat;
-        AiKeyBox.Password = S.AiKey ?? "";
-        chat.Add(new ChatMsg { Text = "Привет. Вставь свой ключ API Anthropic сверху и пиши вопрос. Ключ хранится только на твоём компьютере.", User = false });
-    }
-
-    void AiKey_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!aiInit) return;
-        S.AiKey = AiKeyBox.Password.Trim();
-        S.Save();
+        chat.Add(new ChatMsg { Text = "Привет. Спрашивай про учёбу или Minecraft.", User = false });
     }
 
     void AiInput_KeyDown(object sender, KeyEventArgs e)
@@ -189,11 +303,6 @@ public partial class MainWindow
     {
         var text = AiInput.Text.Trim();
         if (text.Length == 0) return;
-        if (string.IsNullOrWhiteSpace(S.AiKey))
-        {
-            chat.Add(new ChatMsg { Text = "Сначала вставь ключ API.", User = false });
-            return;
-        }
         AiInput.Clear();
         AiSend.IsEnabled = false;
         chat.Add(new ChatMsg { Text = text, User = true });
@@ -201,43 +310,24 @@ public partial class MainWindow
         AiScroll.ScrollToEnd();
         try
         {
-            var msgs = new JsonArray();
-            foreach (var (role, t) in history) msgs.Add(new JsonObject { ["role"] = role, ["content"] = t });
-            var body = new JsonObject
-            {
-                ["model"] = string.IsNullOrWhiteSpace(S.AiModel) ? "claude-sonnet-5-5" : S.AiModel,
-                ["max_tokens"] = 1024,
-                ["system"] = "Ты помощник внутри игрового лаунчера. Отвечай коротко и по делу, на языке пользователя.",
-                ["messages"] = msgs
-            };
-            var req = new HttpRequestMessage(HttpMethod.Post, "https://api.anthropic.com/v1/messages")
+            var msgs = new JsonArray { new JsonObject { ["role"] = "system", ["content"] = "Ты полезный помощник внутри игрового лаунчера. Помогаешь со школьными предметами и Minecraft. Отвечай коротко и по делу на языке пользователя." } };
+            foreach (var (role, t) in history.TakeLast(16)) msgs.Add(new JsonObject { ["role"] = role, ["content"] = t });
+            var body = new JsonObject { ["model"] = "openai", ["messages"] = msgs };
+            var req = new HttpRequestMessage(HttpMethod.Post, "https://text.pollinations.ai/openai")
             {
                 Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json")
             };
-            req.Headers.Add("x-api-key", S.AiKey);
-            req.Headers.Add("anthropic-version", "2023-06-01");
             var resp = await http.SendAsync(req);
             var raw = await resp.Content.ReadAsStringAsync();
-            var j = JsonNode.Parse(raw);
-            if (!resp.IsSuccessStatusCode)
-            {
-                var m = (string)j?["error"]?["message"] ?? raw;
-                chat.Add(new ChatMsg { Text = $"Ошибка {(int)resp.StatusCode}: {m}", User = false });
-                history.RemoveAt(history.Count - 1);
-            }
-            else
-            {
-                var sb = new StringBuilder();
-                foreach (var c in j["content"].AsArray())
-                    if ((string)c["type"] == "text") sb.Append((string)c["text"]);
-                var ans = sb.ToString();
-                history.Add(("assistant", ans));
-                chat.Add(new ChatMsg { Text = ans, User = false });
-            }
+            if (!resp.IsSuccessStatusCode) throw new Exception($"сервис ответил {(int)resp.StatusCode}");
+            var ans = (string)JsonNode.Parse(raw)?["choices"]?[0]?["message"]?["content"];
+            if (string.IsNullOrWhiteSpace(ans)) throw new Exception("пустой ответ");
+            history.Add(("assistant", ans));
+            chat.Add(new ChatMsg { Text = ans, User = false });
         }
         catch (Exception ex)
         {
-            chat.Add(new ChatMsg { Text = "Ошибка запроса: " + ex.Message, User = false });
+            chat.Add(new ChatMsg { Text = "Не удалось получить ответ: " + ex.Message + ". Сервис бесплатный и бывает недоступен, попробуй позже.", User = false });
             history.RemoveAt(history.Count - 1);
         }
         AiSend.IsEnabled = true;

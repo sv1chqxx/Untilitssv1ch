@@ -8,10 +8,11 @@
     <AssemblyName>UntilitsLauncher</AssemblyName>
     <RootNamespace>UntilitsLauncher</RootNamespace>
     <ApplicationIcon></ApplicationIcon>
-    <Version>2.4.0</Version>
+    <Version>2.6.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2592.51" />
+    <EmbeddedResource Include="Assets\zatsep.html" LogicalName="zatsep.html" />
     <EmbeddedResource Include="Resources\untilits.jar" LogicalName="untilits.jar" />
   </ItemGroup>
 </Project>

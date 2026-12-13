@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<style>
+html,body{margin:0;height:100%;background:#05070b;overflow:hidden;font-family:Segoe UI,Arial,sans-serif;user-select:none}
+#wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{max-width:100%;max-height:100%;aspect-ratio:16/9;background:#0a0e14;outline:none}
+#hint{position:absolute;left:0;right:0;bottom:4px;text-align:center;color:#6e88a6;font-size:12px;pointer-events:none}
+</style></head><body>
+<div id="wrap"><canvas id="c" width="960" height="540" tabindex="0"></canvas></div>
+<div id="hint">A / D — ходить · Пробел — прыжок · E — действие · F — телефон · R — заново &nbsp;|&nbsp; Игра. Не повторять в жизни.</div>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d'),W=960,H=540,GY=400,CW=380,GAP=34,N=4,TL=N*CW+(N-1)*GAP,ROOF=GY-150;
+const keys={};let S,last=performance.now();
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!keys[k])press(k,e);keys[k]=true;if([' ','arrowleft','arrowright'].includes(k))e.preventDefault();});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+function key(a){return keys[a]||keys[{a:'ф',d:'в'}[a]];}
+function rnd(a,b){return a+Math.random()*(b-a);}
+function reset(){S={st:'wait',t:0,px:220,vy:0,y:GY,face:1,walk:0,trainX:W+260,stopX:0,v:0,pan:false,panH:12,streak:0,sparks:[],phone:false,rel:0,dist:0,msg:'',cam:0,climb:0,climbFrom:null,shake:0,waitFor:rnd(2.5,4),stoppedT:0,flash:0};
+ const gapC=rnd(360,640);S.stopX=gapC-CW-GAP/2;}
+reset();
+function gapRel(i){return (i+1)*CW+i*GAP+GAP/2;}   // i=0..N-2 : центр зазора относительно хвоста поезда
+function panRels(){return [1*(CW+GAP)+CW/2,3*(CW+GAP)+CW/2];}
+function press(k,e){
+ if(k==='r'&&S.st==='dead'){reset();return;}
+ if(k==='f'&&S.st==='ride'){S.phone=!S.phone;return;}
+ if(k==='e')interact();
+ if((k===' '||k==='w')&&S.grounded){S.vy=-9.5;S.grounded=false;}
+}
+function nearGap(){ if(S.st!=='stopped')return -1; for(let i=0;i<N-1;i++){ if(Math.abs(S.px-(S.trainX+gapRel(i)))<46)return i;} return -1;}
+function interact(){
+ if(S.st==='stopped'){const i=nearGap();if(i>=0){S.st='climb';S.climb=0;S.gi=i;S.climbFrom=[S.px,S.y];}return;}
+ if(S.st==='ride'){const pr=panRels();for(const r of pr){if(Math.abs(S.rel-r)<70){togglePan();return;}}}
+}
+function togglePan(){
+ S.pan=!S.pan;S.streak++;
+ for(let i=0;i<24;i++)S.sparks.push({x:0,y:0,vx:rnd(-4,4),vy:rnd(-6,1),l:rnd(.25,.7),t:0,on:true});
+ S.flash=.25;
+ const p=Math.min(.6,.08+.04*(S.streak-1));
+ if(Math.random()<p){die('Ударило током. Игра окончена.');}
+}
+function die(m){S.st='dead';S.msg=m;S.phone=false;}
+function update(dt){
+ S.t+=dt;S.flash=Math.max(0,S.flash-dt);
+ const mv=(key('d')||keys['arrowright']?1:0)-(key('a')||keys['arrowleft']?1:0);
+ if(S.st==='wait'){playerWalk(mv,dt,0,1100);S.waitFor-=dt;if(S.waitFor<=0){S.st='arrive';}}
+ else if(S.st==='arrive'){playerWalk(mv,dt,0,1100);const d=S.trainX-S.stopX;S.v=Math.min(16,Math.max(.4,d*.045));S.trainX-=S.v*dt*60;if(d<=1){S.trainX=S.stopX;S.v=0;S.st='stopped';S.stoppedT=0;}}
+ else if(S.st==='stopped'){playerWalk(mv,dt,0,1100);S.stoppedT+=dt;if(S.stoppedT>22){S.st='leaving';}}
+ else if(S.st==='leaving'){playerWalk(mv,dt,0,1100);S.v=Math.min(26,S.v+.25*dt*60);S.trainX-=S.v*dt*60;if(S.trainX<-TL-200){reset();}}
+ else if(S.st==='climb'){
+  S.climb+=dt/1.1;const u=Math.min(1,S.climb);
+  const tx=S.trainX+gapRel(S.gi)+30,ty=ROOF;
+  S.px=S.climbFrom[0]+(tx-S.climbFrom[0])*u;S.y=S.climbFrom[1]+(ty-S.climbFrom[1])*u-Math.sin(u*Math.PI)*40;
+  if(S.climb>.55){S.v=Math.min(26,S.v+.3*dt*60);S.trainX-=S.v*dt*60;}
+  if(u>=1){S.st='ride';S.rel=gapRel(S.gi)+30;S.y=ROOF;S.grounded=true;S.stopFix=S.stopX;S.cam0=S.trainX;}
+ }
+ else if(S.st==='ride'){
+  S.v=Math.min(34,S.v+.15*dt*60);S.trainX-=S.v*dt*60;S.dist+=S.v*dt*60/100;
+  S.rel+=mv*3.2*dt*60;S.rel=Math.max(10,Math.min(TL-10,S.rel));
+  if(mv)S.face=mv;S.walk+=Math.abs(mv)*dt*10;
+  S.vy+=.6*dt*60;S.y+=S.vy*dt*60;
+  if(S.y>=ROOF){S.y=ROOF;S.vy=0;S.grounded=true;
+    for(let i=0;i<N-1;i++){if(Math.abs(S.rel-gapRel(i)+0)<GAP/2-2){die('Упал между вагонами. Игра окончена.');}}
+  }else S.grounded=false;
+  S.shake=S.phone?1:0;
+ }
+ const tgt=S.pan?64:12;S.panH+=(tgt-S.panH)*Math.min(1,dt*10);
+ if(S.pan&&S.st==='ride'&&Math.random()<dt*3)S.sparks.push({x:0,y:0,vx:rnd(-2,2),vy:rnd(-3,0),l:rnd(.15,.4),t:0,on:true});
+ for(const s of S.sparks){s.t+=dt;s.x+=s.vx*dt*60;s.y+=s.vy*dt*60;s.vy+=.35*dt*60;}
+ S.sparks=S.sparks.filter(s=>s.t<s.l);
+ if(S.st==='climb'||S.st==='ride'||S.st==='leaving')S.cam=S.trainX-S.stopX; else S.cam=0;
+}
+function playerWalk(mv,dt,minX,maxX){
+ S.px+=mv*3*dt*60;S.px=Math.max(minX+20,Math.min(maxX,S.px));if(mv)S.face=mv;S.walk+=Math.abs(mv)*dt*10;
+ S.vy+=.6*dt*60;S.y+=S.vy*dt*60;if(S.y>=GY){S.y=GY;S.vy=0;S.grounded=true;}else S.grounded=false;
+}
+// ---------- рисование ----------
+function rr(x,y,w,h,r,c){g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill();}
+function scenery(cam){
+ const sky=g.createLinearGradient(0,0,0,GY);sky.addColorStop(0,'#0b1626');sky.addColorStop(1,'#26364b');g.fillStyle=sky;g.fillRect(0,0,W,H);
+ // далёкие здания
+ g.fillStyle='#121b29';for(let i=-2;i<20;i++){const x=i*140-(cam*.25)%140,hh=60+((i*37)%5)*22;g.fillRect(x,GY-hh-30,100,hh+30);}
+ // деревья
+ g.fillStyle='#0c1520';for(let i=-2;i<30;i++){const x=i*90-(cam*.55)%90;g.beginPath();g.ellipse(x,GY-30,34,60+((i*13)%4)*10,0,0,6.3);g.fill();}
+ // земля / щебень
+ g.fillStyle='#1b2028';g.fillRect(0,GY,W,H-GY);
+ g.fillStyle='#2a303a';for(let i=0;i<60;i++){const x=(i*57-cam)%W;g.fillRect(((x%W)+W)%W,GY+20+(i*13)%90,14,3);}
+}
+function platform(cam){
+ const x0=-420-cam,x1=1320-cam;
+ if(x1<0||x0>W)return;
+ g.fillStyle='#3b414b';g.fillRect(x0,GY,x1-x0,22);
+ g.fillStyle='#e0b72b';g.fillRect(x0,GY,x1-x0,3);
+ g.fillStyle='#262b33';g.fillRect(x0,GY+22,x1-x0,H);
+ // крыша над платформой
+ g.fillStyle='#1d242e';g.fillRect(x0,GY-300,x1-x0,24);
+ g.fillStyle='#2e3846';g.fillRect(x0,GY-278,x1-x0,6);
+ for(let x=-400;x<=1300;x+=260){const sx=x-cam;g.fillStyle='#2a323d';g.fillRect(sx-6,GY-276,12,276);}
+ // лампы
+ for(let x=-300;x<=1300;x+=260){const sx=x-cam;g.fillStyle='#ffe9a8';g.fillRect(sx-14,GY-272,28,4);}
+}
+function masts(cam){
+ for(let x=-1000;x<6000;x+=300){const sx=x-cam;if(sx<-40||sx>W+40)continue;if(x>-420&&x<1320&&S.cam<10)continue;
+  g.fillStyle='#202733';g.fillRect(sx-4,GY-300,8,300);g.fillRect(sx-40,GY-300,80,6);}
+ if(!(S.cam<10)||true){g.strokeStyle='#394353';g.lineWidth=1.5;g.beginPath();g.moveTo(0,ROOF-62);g.lineTo(W,ROOF-62);g.stroke();
+  g.beginPath();g.moveTo(0,ROOF-82);g.lineTo(W,ROOF-82);g.stroke();}
+}
+function train(){
+ const base=S.trainX-S.cam;
+ for(let i=0;i<N;i++){
+  const x=base+i*(CW+GAP);if(x>W+20||x+CW<-20)continue;
+  // между вагонами — тёмный переход
+  if(i<N-1){g.fillStyle='#111';g.fillRect(x+CW-4,ROOF+14,GAP+8,136);g.fillStyle='#2a2a2a';g.fillRect(x+CW,ROOF+20,GAP,130);}
+  g.fillStyle='#e8ebf0';g.beginPath();
+  if(i===0){g.moveTo(x+90,ROOF);g.lineTo(x+CW,ROOF);g.lineTo(x+CW,GY-6);g.lineTo(x,GY-6);g.lineTo(x,ROOF+70);g.quadraticCurveTo(x+10,ROOF+10,x+90,ROOF);}
+  else{g.roundRect(x,ROOF,CW,144,10);}
+  g.fill();
+  g.fillStyle='#8a929e';g.fillRect(x,GY-44,CW,10);               // серая полоса
+  g.fillStyle='#c4202b';g.fillRect(x,GY-34,CW,8);                // красная полоса
+  g.fillStyle='#1b2430';for(let w=0;w<7;w++){const wx=x+(i===0?110:30)+w*(i===0?38:48);if(wx+30<x+CW)g.fillRect(wx,ROOF+30,i===0?30:38,36);}
+  g.fillStyle='#555d6a';g.fillRect(x+30,GY-18,60,14);g.fillRect(x+CW-90,GY-18,60,14); // тележки
+  g.fillStyle='#0f1318';g.fillRect(x,GY-8,CW,8);
+  if(i===0){g.fillStyle='#1b2430';g.beginPath();g.moveTo(x+16,ROOF+78);g.lineTo(x+40,ROOF+30);g.lineTo(x+96,ROOF+16);g.lineTo(x+96,ROOF+78);g.fill();}
+ }
+ // пантографы
+ for(const r of panRels())pantograph(base+r,S.panH);
+}
+function pantograph(cx,h){
+ g.strokeStyle='#20262e';g.lineWidth=4;g.beginPath();g.moveTo(cx-24,ROOF);g.lineTo(cx,ROOF-h);g.lineTo(cx+24,ROOF);g.stroke();
+ g.beginPath();g.moveTo(cx-18,ROOF);g.lineTo(cx+10,ROOF-h*.55);g.stroke();
+ g.fillStyle='#14181d';g.fillRect(cx-32,ROOF-2,64,4);
+ g.fillStyle='#444c57';g.fillRect(cx-26,ROOF-h-3,52,5);
+}
+function sparkDraw(cx,cy){
+ for(const s of S.sparks){const a=1-s.t/s.l;g.fillStyle=`rgba(255,${200+Math.random()*55|0},120,${a})`;g.fillRect(cx+s.x-1,cy+s.y-1,3,3);}
+ if(S.flash>0){const gr=g.createRadialGradient(cx,cy,0,cx,cy,70);gr.addColorStop(0,`rgba(180,220,255,${S.flash*2})`);gr.addColorStop(1,'rgba(180,220,255,0)');g.fillStyle=gr;g.fillRect(cx-70,cy-70,140,140);}
+}
+function person(x,y,face,walk,air){
+ g.save();g.translate(x,y);g.scale(1.55,1.55);g.scale(face,1);
+ const sw=air?0:Math.sin(walk)*5;
+ // ноги
+ for(const s of [-1,1]){const o=s*sw;g.fillStyle='#0b0b0d';g.fillRect(-3+o,-18,6,18);g.fillStyle='#e8e8e8';g.fillRect(-3+o,-18,1.3,18);g.fillStyle='#050505';g.fillRect(-4+o,-3,9,3);}
+ // рюкзак (на спине)
+ rr(-15,-46,11,22,3,'#c4202b');rr(-14,-44,9,6,2,'#8d1219');
+ // тело
+ rr(-8,-48,16,32,3,'#0e0e11');
+ g.fillStyle='#e8e8e8';for(let i=0;i<3;i++)g.fillRect(-2+i*3.2,-46,1.4,28);
+ // рука
+ const a=Math.sin(walk+Math.PI)*.6;g.save();g.translate(0,-44);g.rotate(a);rr(-3,0,6,22,3,'#0e0e11');g.fillStyle='#e8e8e8';for(let i=0;i<3;i++)g.fillRect(-3,4+i*4,6,1.2);rr(-3,21,6,5,2,'#1a1a1a');g.restore();
+ // голова-балаклава
+ g.fillStyle='#0b0b0d';g.beginPath();g.arc(1,-56,8,0,6.3);g.fill();
+ g.fillStyle='#d9a98a';g.fillRect(2,-58,7,3);g.fillStyle='#000';g.fillRect(6,-58,2,2);
+ g.restore();
+}
+function prompt(x,y,t){
+ g.font='bold 15px Segoe UI';const w=g.measureText(t).width+24;
+ rr(x-w/2,y-34,w,28,8,'rgba(10,16,26,.92)');g.strokeStyle='#1e9bff';g.lineWidth=1.5;g.beginPath();g.roundRect(x-w/2,y-34,w,28,8);g.stroke();
+ g.fillStyle='#eaf4ff';g.fillText(t,x-w/2+12,y-14);
+}
+function hud(){
+ g.fillStyle='rgba(8,12,20,.7)';g.fillRect(0,0,W,30);g.fillStyle='#9fb6d0';g.font='13px Segoe UI';
+ g.fillText('Сапсан · '+(S.st==='ride'?('скорость '+Math.round(S.v*8)+' км/ч · путь '+S.dist.toFixed(1)+' км'):'жди поезд'),14,20);
+ g.fillText('Игра. Не повторять в жизни.',W-190,20);
+}
+function frame(){
+ const cam=S.cam;
+ g.save();
+ let focus=null;
+ if(S.phone&&S.st==='ride'){
+  // вид с телефона: крупно на ближайший пантограф + дрожание руки
+  let best=panRels()[0],bd=1e9;for(const r of panRels()){const d=Math.abs(r-S.rel);if(d<bd){bd=d;best=r;}}
+  const fx=S.trainX-cam+best,fy=ROOF-30,z=2.3;
+  const sh=Math.sin(S.t*7)*3+Math.sin(S.t*13)*1.5,sv=Math.cos(S.t*6)*3;
+  g.translate(W/2+sh,H/2+sv);g.scale(z,z);g.translate(-fx,-fy);focus=[fx,fy];
+ }
+ scenery(cam);platform(cam);masts(cam);
+ train();
+ // игрок
+ let px,py;
+ if(S.st==='ride'||S.st==='climb'){px=(S.st==='ride')?S.trainX-cam+S.rel:S.px-cam;py=S.y;} else {px=S.px-cam;py=S.y;}
+ if(S.st!=='dead'||true)person(px,py,S.face,S.walk,!S.grounded);
+ // искры у контакта
+ if(S.st==='ride'||S.sparks.length){for(const r of panRels()){sparkDraw(S.trainX-cam+r,ROOF-S.panH-6);}}
+ g.restore();
+ if(S.phone&&S.st==='ride')phoneUI(); else {hud();}
+ if(S.st==='stopped'){const i=nearGap();if(i>=0)prompt(S.trainX-cam+gapRel(i),GY-150,'Зацепиться?  [ E ]');else{g.fillStyle='#9fb6d0';g.font='14px Segoe UI';g.fillText('Подойди к переходу между вагонами',W/2-130,70);}}
+ if(S.st==='ride'){for(const r of panRels()){if(Math.abs(S.rel-r)<70&&!S.phone)prompt(S.trainX-cam+r,ROOF-S.panH-40,S.pan?'Опустить пантограф [ E ]':'Поднять пантограф [ E ]');}
+  if(!S.phone){g.fillStyle='#9fb6d0';g.font='13px Segoe UI';g.fillText('Прыжок — пробел (через зазоры между вагонами). F — снимать на телефон. Каждый раз, когда качаешь пантограф, риск растёт.',14,H-26);}}
+ if(S.st==='wait'||S.st==='arrive'){g.fillStyle='#9fb6d0';g.font='14px Segoe UI';g.fillText(S.st==='wait'?'Ждёшь поезд на платформе...':'Поезд подходит...',W/2-90,70);}
+ if(S.st==='dead'){g.fillStyle='rgba(0,0,0,.72)';g.fillRect(0,0,W,H);g.fillStyle='#fff';g.font='bold 34px Segoe UI';g.fillText('Ты проиграл',W/2-110,H/2-20);g.font='18px Segoe UI';g.fillStyle='#ff8a8a';g.fillText(S.msg,W/2-170,H/2+16);g.fillStyle='#9fb6d0';g.fillText('R — начать заново',W/2-80,H/2+52);}
+}
+function phoneUI(){
+ // рука с телефоном
+ g.fillStyle='#0e0e11';g.beginPath();g.moveTo(W-40,H);g.lineTo(W-250,H);g.lineTo(W-330,H-210);g.lineTo(W-250,H-250);g.closePath();g.fill();
+ g.fillStyle='#e8e8e8';for(let i=0;i<3;i++){g.fillRect(W-200+i*14,H-20-i*0,6,20);}
+ // рамка телефона
+ g.strokeStyle='#050505';g.lineWidth=26;g.beginPath();g.roundRect(13,13,W-26,H-26,44);g.stroke();
+ g.strokeStyle='#222a33';g.lineWidth=2;g.beginPath();g.roundRect(26,26,W-52,H-52,34);g.stroke();
+ const on=Math.floor(S.t*2)%2===0;if(on){g.fillStyle='#ff2d2d';g.beginPath();g.arc(60,62,8,0,6.3);g.fill();}
+ g.fillStyle='#fff';g.font='bold 16px Segoe UI';g.fillText('REC  '+new Date(S.t*1000).toISOString().substr(14,5),78,68);
+ g.fillText('4K · 60',W-130,68);
+ g.fillStyle='rgba(255,255,255,.35)';g.fillRect(W/2-1,H/2-30,2,60);g.fillRect(W/2-30,H/2-1,60,2);
+ const gr=g.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.8);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.45)');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ g.fillStyle='#cfe4ff';g.font='13px Segoe UI';g.fillText('E — качнуть пантограф · F — убрать телефон',W/2-150,H-40);
+}
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);frame();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+cv.focus();addEventListener('click',()=>cv.focus());
+</script></body></html>

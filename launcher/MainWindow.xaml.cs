@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         UntilitsChk.IsChecked = S.InstallUntilits;
 
         ready = true;
+        ApplyLogVisibility();
         RefreshAll();
         curPage = PagePlay;
         Opacity = 0;
@@ -87,6 +88,24 @@ public partial class MainWindow : Window
     {
         NavPlay.IsChecked = false; NavMods.IsChecked = false; NavSettings.IsChecked = false;
         ShowPage("Profile");
+    }
+
+    void Root_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        RootBorder.Clip = new System.Windows.Media.RectangleGeometry(new Rect(0, 0, RootBorder.ActualWidth, RootBorder.ActualHeight), 12, 12);
+    }
+
+    void ApplyLogVisibility()
+    {
+        LogPanel.Visibility = S.ShowLog ? Visibility.Visible : Visibility.Collapsed;
+        LogToggle.Content = S.ShowLog ? "Скрыть логи" : "Показать логи";
+    }
+
+    void LogToggle_Click(object sender, RoutedEventArgs e)
+    {
+        S.ShowLog = !S.ShowLog;
+        S.Save();
+        ApplyLogVisibility();
     }
 
     void RefreshAll()

@@ -134,11 +134,13 @@ public final class Aim {
     }
 
     private static int maceLast;
+    private static LivingEntity maceAim;
 
-    /** Auto Mace: в падении (например, после wind charge) наводится на ближайшую цель в N блоках и бьёт булавой. */
+    /** Auto Mace: в падении (например, после wind charge) берёт булаву, плавно наводится на цель в N блоках и бьёт. */
     private static void autoMace(MinecraftClient mc) {
         var pl = mc.player;
-        if (mc.currentScreen != null || Freecam.active || pl.isOnGround() || pl.fallDistance < 1.5f) return;
+        maceAim = null;
+        if (mc.currentScreen != null || Freecam.active || pl.isOnGround() || pl.fallDistance <= 0.3f) return;
         if (!pl.getMainHandStack().isOf(net.minecraft.item.Items.MACE)) {
             for (int i = 0; i < 9; i++) if (pl.getInventory().getStack(i).isOf(net.minecraft.item.Items.MACE)) { pl.getInventory().setSelectedSlot(i); break; }
             if (!pl.getMainHandStack().isOf(net.minecraft.item.Items.MACE)) return;
@@ -149,13 +151,22 @@ public final class Aim {
                                 && boxDistSq(pl.getEyePos(), e.getBoundingBox()) <= rsq && !Friends.is(e.getName().getString()))
                 .stream().min(Comparator.comparingDouble(e -> boxDistSq(pl.getEyePos(), e.getBoundingBox()))).orElse(null);
         if (t == null) return;
-        float[] ang = angles(pl.getEyePos(), t.getBoundingBox().getCenter());
-        pl.setYaw(ang[0]);
-        pl.setPitch(MathHelper.clamp(ang[1], -90f, 90f));
-        if (pl.age - maceLast < 8 || pl.getAttackCooldownProgress(0.5f) < 0.9f) return;
+        maceAim = t;
+        if (pl.age - maceLast < 4) return;
+        if (Cfg.D.maceCd && pl.getAttackCooldownProgress(0.5f) < 0.9f) return;
+        if (!aimed(mc, t, range + 0.6)) return;
         mc.interactionManager.attackEntity(pl, t);
         pl.swingHand(Hand.MAIN_HAND);
         maceLast = pl.age;
+    }
+
+    /** Плавный поворот к цели Auto Mace каждый кадр (экспоненциальное сглаживание). */
+    private static void maceRotate(MinecraftClient mc, float dt) {
+        if (maceAim == null || !maceAim.isAlive() || mc.player == null || Freecam.active) return;
+        float[] a = angles(mc.player.getEyePos(), maceAim.getBoundingBox().getCenter());
+        float k = 1f - (float) Math.exp(-dt * Cfg.D.maceSmooth);
+        mc.player.setYaw(mc.player.getYaw() + MathHelper.wrapDegrees(a[0] - mc.player.getYaw()) * k);
+        mc.player.setPitch(MathHelper.clamp(mc.player.getPitch() + (a[1] - mc.player.getPitch()) * k, -90f, 90f));
     }
 
     private static boolean canCriticalHit(MinecraftClient mc) {
@@ -227,6 +238,7 @@ public final class Aim {
         aimNs = nn;
         boolean moving = haveLast && (Math.abs(MathHelper.wrapDegrees(yaw - lastYaw)) > 0.02f || Math.abs(pitch - lastPitch) > 0.02f);
         aimHold = moving ? 0.35f : Math.max(0f, aimHold - dtf);
+        if (d.autoMace && !d.kaOn) maceRotate(mc, dtf); else maceAim = null;
         float outY = 0f, outP = 0f;
         if (d.aimOn && !d.kaOn && target != null && haveLast && mc.currentScreen == null && !Freecam.active && aimHold > 0f) {
             float dy = MathHelper.wrapDegrees(yaw - lastYaw), dp = pitch - lastPitch;

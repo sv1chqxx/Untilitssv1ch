@@ -159,6 +159,8 @@ public final class SecretScreen extends UiScreen {
             case "autoMace" -> {
                 items.add(feat("autoMace", "Auto Mace"));
                 items.add(new Slider("Дистанция", 2, 4, 1, " бл.", () -> d.maceDist, v -> d.maceDist = v));
+                items.add(new Slider("Плавность наведения", 2, 30, 1, "", () -> d.maceSmooth, v -> d.maceSmooth = v));
+                items.add(new Toggle("Ждать кулдаун булавы", () -> d.maceCd, v -> d.maceCd = v));
             }
             case "kaOn" -> {
                 items.add(feat("kaOn", "KillAura"));

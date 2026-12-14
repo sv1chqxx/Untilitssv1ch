@@ -14,10 +14,10 @@ jobs:
         run: |
           J1=$(find ~/.gradle -name "minecraft-merged-1.21.11-net.fabricmc.yarn*.jar" | grep -v intermediary | head -1)
           echo "JAR1: $J1"
-          for c in net.minecraft.client.render.entity.EntityRenderDispatcher net.minecraft.client.render.entity.LivingEntityRenderer net.minecraft.client.render.command.OrderedRenderCommandQueue net.minecraft.client.render.command.RenderCommandQueue net.minecraft.client.render.RenderLayers net.minecraft.client.render.RenderLayer net.minecraft.client.gl.RenderPipelines com.mojang.blaze3d.pipeline.RenderPipeline com.mojang.blaze3d.pipeline.RenderPipeline\\ com.mojang.blaze3d.platform.DepthTestFunction net.minecraft.client.render.WorldRenderer net.minecraft.client.render.entity.state.PlayerEntityRenderState; do
+          cd /tmp && mkdir -p x && cd x && unzip -qo "$J1" 'net/minecraft/client/render/*' 'com/mojang/blaze3d/pipeline/*' || true
+          echo "##### classes with entityTranslucent"
+          for f in $(find . -name "*.class"); do if javap -p -cp "$J1" "$(echo $f | sed 's|^\./||;s|\.class$||;s|/|.|g')" 2>/dev/null | grep -q "entityTranslucent\|getEntityTranslucent"; then echo $f; fi; done | head
+          for c in net.minecraft.client.render.RenderSetup 'net.minecraft.client.render.RenderSetup$Builder' 'net.minecraft.client.render.RenderSetup$TextureSpec' 'com.mojang.blaze3d.pipeline.RenderPipeline$Builder' net.minecraft.client.render.entity.state.LivingEntityRenderState; do
             echo "##### $c"
-            javap -p -cp "$J1" "$c" | grep -v lambda | head -150
+            javap -p -cp "$J1" "$c" | grep -v lambda | head -80
           done
-          echo "##### pipelines fields"
-          javap -p -cp "$J1" net.minecraft.client.gl.RenderPipelines | grep -iE "ENTITY|OUTLINE|TRANSLUC"
-

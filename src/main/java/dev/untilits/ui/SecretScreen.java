@@ -56,6 +56,7 @@ public final class SecretScreen extends UiScreen {
                 items.add(feat("esp", "Игроки"));
                 items.add(feat("espMobs", "Мобы (враждебные красные, мирные зелёные)"));
                 items.add(feat("espItems", "Предметы"));
+                items.add(feat("espHidden", "Игроки за стеной: полный силуэт (пропадает, когда виден)"));
                 items.add(feat("espGlow", "Ванильный контур-glow (тяжёлый, режет FPS)"));
                 items.add(new Slider("Дальность ESP", 16, 512, 16, " бл.", () -> d.espRange, v -> d.espRange = v));
                 items.add(new Section("Слабые места — игроки с низким HP светятся оранжевым"));
@@ -134,6 +135,7 @@ public final class SecretScreen extends UiScreen {
                 items.add(feat("neuroAura", "NeuroAura"));
                 items.add(feat("aimOn", "AimAssist"));
                 items.add(feat("trigOn", "TriggerBot"));
+                items.add(feat("autoMace", "Auto Mace"));
             }
             default -> {
                 items.add(new Section("Unhook — СКМ по пункту и клавиша: выкл. читы и прячет кнопку меню"));
@@ -154,6 +156,10 @@ public final class SecretScreen extends UiScreen {
         items.add(new Section("НАСТРОЙКИ МОДУЛЯ"));
         items.add(new Button("← Назад к модулям", () -> { combatSettings = null; init(); }));
         switch (combatSettings) {
+            case "autoMace" -> {
+                items.add(feat("autoMace", "Auto Mace"));
+                items.add(new Slider("Дистанция", 2, 4, 1, " бл.", () -> d.maceDist, v -> d.maceDist = v));
+            }
             case "kaOn" -> {
                 items.add(feat("kaOn", "KillAura"));
                 items.add(new Slider("Дальность (ванильный reach)", 2, 3, 1, " бл.", () -> d.kaRange, v -> d.kaRange = v));

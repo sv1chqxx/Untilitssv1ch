@@ -7,19 +7,21 @@ canvas{max-width:100%;max-height:100%;aspect-ratio:16/9;background:#0a0e14;outli
 #hint{position:absolute;left:0;right:0;bottom:4px;text-align:center;color:#6e88a6;font-size:12px;pointer-events:none}
 </style></head><body>
 <div id="wrap"><canvas id="c" width="960" height="540" tabindex="0"></canvas></div>
-<div id="hint">A / D — ходить · Пробел — прыжок · E — действие · F — телефон · R — заново &nbsp;|&nbsp; Игра. Не повторять в жизни.</div>
+<div id="hint">A / D — ходить · Пробел — прыжок · E — действие · S — лечь · F — телефон · R — заново &nbsp;|&nbsp; Игра. Не повторять в жизни.</div>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d'),W=960,H=540,GY=400,CW=380,GAP=34,N=4,TL=N*CW+(N-1)*GAP,ROOF=GY-150;
 const keys={};let S,last=performance.now();
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!keys[k])press(k,e);keys[k]=true;if([' ','arrowleft','arrowright'].includes(k))e.preventDefault();});
-addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
-function key(a){return keys[a]||keys[{a:'ф',d:'в'}[a]];}
+const CODES={KeyA:'a',KeyD:'d',KeyE:'e',KeyF:'f',KeyR:'r',KeyW:'w',KeyS:'s',Space:' ',ArrowLeft:'arrowleft',ArrowRight:'arrowright',ArrowDown:'s',ArrowUp:'w'};
+addEventListener('keydown',e=>{const k=CODES[e.code]||e.key.toLowerCase();if(!keys[k]&&!e.repeat)press(k,e);keys[k]=true;if(CODES[e.code]!==undefined)e.preventDefault();});
+addEventListener('keyup',e=>{keys[CODES[e.code]||e.key.toLowerCase()]=false;});
+window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
+function key(a){return keys[a];}
 function rnd(a,b){return a+Math.random()*(b-a);}
-function reset(){S={st:'wait',t:0,px:220,vy:0,y:GY,face:1,walk:0,trainX:W+260,stopX:0,v:0,pan:false,panH:12,streak:0,sparks:[],phone:false,rel:0,dist:0,msg:'',cam:0,climb:0,climbFrom:null,shake:0,waitFor:rnd(2.5,4),stoppedT:0,flash:0};
- const gapC=rnd(360,640);S.stopX=gapC-CW-GAP/2;}
+function reset(){S={st:'wait',t:0,px:220,vy:0,y:GY,face:1,walk:0,trainX:0,stopX:0,v:0,pan:false,panH:12,streak:0,sparks:[],phone:false,rel:0,dist:0,msg:'',cam:0,climb:0,climbFrom:null,shake:0,waitFor:rnd(2.5,4),stoppedT:0,flash:0};
+ const gapC=rnd(500,1500);S.stopX=gapC-CW-GAP/2;S.trainX=S.stopX+1500;S.camS=S.px-W*0.4;S.lie=false;S.tunnel=0;S.tunnelAt=rnd(8,14);S.warn=0;S.pig=[];S.ann=0;S.lines=[];}
 reset();
 function gapRel(i){return (i+1)*CW+i*GAP+GAP/2;}   // i=0..N-2 : центр зазора относительно хвоста поезда
-function panRels(){return [1*(CW+GAP)+CW/2,3*(CW+GAP)+CW/2];}
+function panRels(){return [0,1,2,3].map(i=>i*(CW+GAP)+CW/2);}
 function press(k,e){
  if(k==='r'&&S.st==='dead'){reset();return;}
  if(k==='f'&&S.st==='ride'){S.phone=!S.phone;return;}
@@ -42,10 +44,10 @@ function die(m){S.st='dead';S.msg=m;S.phone=false;}
 function update(dt){
  S.t+=dt;S.flash=Math.max(0,S.flash-dt);
  const mv=(key('d')||keys['arrowright']?1:0)-(key('a')||keys['arrowleft']?1:0);
- if(S.st==='wait'){playerWalk(mv,dt,0,1100);S.waitFor-=dt;if(S.waitFor<=0){S.st='arrive';}}
- else if(S.st==='arrive'){playerWalk(mv,dt,0,1100);const d=S.trainX-S.stopX;S.v=Math.min(16,Math.max(.4,d*.045));S.trainX-=S.v*dt*60;if(d<=1){S.trainX=S.stopX;S.v=0;S.st='stopped';S.stoppedT=0;}}
- else if(S.st==='stopped'){playerWalk(mv,dt,0,1100);S.stoppedT+=dt;if(S.stoppedT>22){S.st='leaving';}}
- else if(S.st==='leaving'){playerWalk(mv,dt,0,1100);S.v=Math.min(26,S.v+.25*dt*60);S.trainX-=S.v*dt*60;if(S.trainX<-TL-200){reset();}}
+ if(S.st==='wait'){playerWalk(mv,dt,-1380,2480);S.waitFor-=dt;if(S.waitFor<=0){S.st='arrive';}}
+ else if(S.st==='arrive'){playerWalk(mv,dt,-1380,2480);const d=S.trainX-S.stopX;S.v=Math.min(16,Math.max(.4,d*.045));S.trainX-=S.v*dt*60;if(d<=1){S.trainX=S.stopX;S.v=0;S.st='stopped';S.stoppedT=0;}}
+ else if(S.st==='stopped'){playerWalk(mv,dt,-1380,2480);S.stoppedT+=dt;if(S.stoppedT>22){S.st='leaving';}}
+ else if(S.st==='leaving'){playerWalk(mv,dt,-1380,2480);S.v=Math.min(26,S.v+.25*dt*60);S.trainX-=S.v*dt*60;if(S.trainX<-TL-200){reset();}}
  else if(S.st==='climb'){
   S.climb+=dt/1.1;const u=Math.min(1,S.climb);
   const tx=S.trainX+gapRel(S.gi)+30,ty=ROOF;
@@ -63,11 +65,24 @@ function update(dt){
   }else S.grounded=false;
   S.shake=S.phone?1:0;
  }
- const tgt=S.pan?64:12;S.panH+=(tgt-S.panH)*Math.min(1,dt*10);
+ const tgt=S.pan?88:26;S.panH+=(tgt-S.panH)*Math.min(1,dt*10);
  if(S.pan&&S.st==='ride'&&Math.random()<dt*3)S.sparks.push({x:0,y:0,vx:rnd(-2,2),vy:rnd(-3,0),l:rnd(.15,.4),t:0,on:true});
  for(const s of S.sparks){s.t+=dt;s.x+=s.vx*dt*60;s.y+=s.vy*dt*60;s.vy+=.35*dt*60;}
  S.sparks=S.sparks.filter(s=>s.t<s.l);
- if(S.st==='climb'||S.st==='ride'||S.st==='leaving')S.cam=S.trainX-S.stopX; else S.cam=0;
+ const pwx=(S.st==='ride')?S.trainX+S.rel:S.px;
+ const ct=pwx-W*0.42;S.camS+=(ct-S.camS)*Math.min(1,dt*(S.st==='ride'?9:5));S.cam=S.camS;
+ // приколы: голуби, скоростные линии, тоннели
+ if(Math.random()<dt*0.25)S.pig.push({x:S.cam+W+40,y:rnd(40,200),v:rnd(40,120)});
+ for(const q of S.pig){q.x-=q.v*dt;q.y+=Math.sin(S.t*6+q.v)*.4;}S.pig=S.pig.filter(q=>q.x>S.cam-80);
+ if(S.st==='ride'){
+  S.lie=!!key('s');
+  S.tunnelAt-=dt;
+  if(S.tunnel<=0&&S.tunnelAt<=2&&S.tunnelAt>0)S.warn=1;else S.warn=0;
+  if(S.tunnel<=0&&S.tunnelAt<=0){S.tunnel=3.2;S.tunnelAt=rnd(10,16);S.warn=0;}
+  if(S.tunnel>0){S.tunnel-=dt;if(S.tunnel>0.4&&S.tunnel<2.9&&!S.lie)die('Тоннель. Надо было лечь на крышу (S).');}
+  if(Math.random()<dt*20)S.lines.push({x:W+10,y:rnd(40,GY-20),l:rnd(40,140)});
+ }
+ for(const l of S.lines){l.x-=S.v*30*dt*1.2+400*dt;}S.lines=S.lines.filter(l=>l.x>-200);
 }
 function playerWalk(mv,dt,minX,maxX){
  S.px+=mv*3*dt*60;S.px=Math.max(minX+20,Math.min(maxX,S.px));if(mv)S.face=mv;S.walk+=Math.abs(mv)*dt*10;
@@ -78,15 +93,15 @@ function rr(x,y,w,h,r,c){g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fi
 function scenery(cam){
  const sky=g.createLinearGradient(0,0,0,GY);sky.addColorStop(0,'#0b1626');sky.addColorStop(1,'#26364b');g.fillStyle=sky;g.fillRect(0,0,W,H);
  // далёкие здания
- g.fillStyle='#121b29';for(let i=-2;i<20;i++){const x=i*140-(cam*.25)%140,hh=60+((i*37)%5)*22;g.fillRect(x,GY-hh-30,100,hh+30);}
+ g.fillStyle='#121b29';for(let i=-2;i<20;i++){const x=i*140-((cam*.25)%140+140)%140,hh=60+((i*37)%5)*22;g.fillRect(x,GY-hh-30,100,hh+30);}
  // деревья
- g.fillStyle='#0c1520';for(let i=-2;i<30;i++){const x=i*90-(cam*.55)%90;g.beginPath();g.ellipse(x,GY-30,34,60+((i*13)%4)*10,0,0,6.3);g.fill();}
+ g.fillStyle='#0c1520';for(let i=-2;i<30;i++){const x=i*90-((cam*.55)%90+90)%90;g.beginPath();g.ellipse(x,GY-30,34,60+((i*13)%4)*10,0,0,6.3);g.fill();}
  // земля / щебень
  g.fillStyle='#1b2028';g.fillRect(0,GY,W,H-GY);
  g.fillStyle='#2a303a';for(let i=0;i<60;i++){const x=(i*57-cam)%W;g.fillRect(((x%W)+W)%W,GY+20+(i*13)%90,14,3);}
 }
 function platform(cam){
- const x0=-420-cam,x1=1320-cam;
+ const x0=-1500-cam,x1=2700-cam;
  if(x1<0||x0>W)return;
  g.fillStyle='#3b414b';g.fillRect(x0,GY,x1-x0,22);
  g.fillStyle='#e0b72b';g.fillRect(x0,GY,x1-x0,3);
@@ -94,15 +109,14 @@ function platform(cam){
  // крыша над платформой
  g.fillStyle='#1d242e';g.fillRect(x0,GY-300,x1-x0,24);
  g.fillStyle='#2e3846';g.fillRect(x0,GY-278,x1-x0,6);
- for(let x=-400;x<=1300;x+=260){const sx=x-cam;g.fillStyle='#2a323d';g.fillRect(sx-6,GY-276,12,276);}
+ for(let x=-1400;x<=2600;x+=260){const sx=x-cam;g.fillStyle='#2a323d';g.fillRect(sx-6,GY-276,12,276);}
  // лампы
- for(let x=-300;x<=1300;x+=260){const sx=x-cam;g.fillStyle='#ffe9a8';g.fillRect(sx-14,GY-272,28,4);}
+ for(let x=-1300;x<=2600;x+=260){const sx=x-cam;g.fillStyle='#ffe9a8';g.fillRect(sx-14,GY-272,28,4);}
 }
 function masts(cam){
- for(let x=-1000;x<6000;x+=300){const sx=x-cam;if(sx<-40||sx>W+40)continue;if(x>-420&&x<1320&&S.cam<10)continue;
+ for(let x=Math.floor((cam-400)/300)*300;x<cam+W+500;x+=300){const sx=x-cam;if(sx<-40||sx>W+40)continue;if(x>-1500&&x<2700&&S.st!=='ride'&&S.st!=='climb'&&!(S.st==='leaving'&&S.trainX<S.stopX-200))continue;
   g.fillStyle='#202733';g.fillRect(sx-4,GY-300,8,300);g.fillRect(sx-40,GY-300,80,6);}
- if(!(S.cam<10)||true){g.strokeStyle='#394353';g.lineWidth=1.5;g.beginPath();g.moveTo(0,ROOF-62);g.lineTo(W,ROOF-62);g.stroke();
-  g.beginPath();g.moveTo(0,ROOF-82);g.lineTo(W,ROOF-82);g.stroke();}
+ if(!(S.cam<10)||true){g.strokeStyle='#394353';g.lineWidth=1.5;g.beginPath();g.moveTo(0,ROOF-96);g.lineTo(W,ROOF-96);g.stroke();}
 }
 function train(){
  const base=S.trainX-S.cam;
@@ -125,17 +139,21 @@ function train(){
  for(const r of panRels())pantograph(base+r,S.panH);
 }
 function pantograph(cx,h){
- g.strokeStyle='#20262e';g.lineWidth=4;g.beginPath();g.moveTo(cx-24,ROOF);g.lineTo(cx,ROOF-h);g.lineTo(cx+24,ROOF);g.stroke();
- g.beginPath();g.moveTo(cx-18,ROOF);g.lineTo(cx+10,ROOF-h*.55);g.stroke();
- g.fillStyle='#14181d';g.fillRect(cx-32,ROOF-2,64,4);
- g.fillStyle='#444c57';g.fillRect(cx-26,ROOF-h-3,52,5);
+ g.fillStyle='#2b323c';g.fillRect(cx-34,ROOF-6,68,8);              // основание
+ g.fillStyle='#8892a0';g.fillRect(cx-30,ROOF-10,10,6);g.fillRect(cx+20,ROOF-10,10,6); // изоляторы
+ g.strokeStyle='#cfd6e0';g.lineWidth=6;g.lineCap='round';
+ g.beginPath();g.moveTo(cx-24,ROOF-8);g.lineTo(cx+4,ROOF-h*.55);g.lineTo(cx-8,ROOF-h);g.stroke();     // нижняя и верхняя штанги
+ g.beginPath();g.moveTo(cx+24,ROOF-8);g.lineTo(cx-4,ROOF-h*.55);g.stroke();
+ g.strokeStyle='#59616d';g.lineWidth=3;g.beginPath();g.moveTo(cx-24,ROOF-8);g.lineTo(cx+4,ROOF-h*.55);g.stroke();
+ g.fillStyle='#ffcf3a';g.fillRect(cx-34,ROOF-h-4,52,6);            // полоз (контакт)
+ g.fillStyle='#fff';g.font='bold 11px Segoe UI';g.fillText('ПАНТОГРАФ',cx-30,ROOF-h-12);
 }
 function sparkDraw(cx,cy){
  for(const s of S.sparks){const a=1-s.t/s.l;g.fillStyle=`rgba(255,${200+Math.random()*55|0},120,${a})`;g.fillRect(cx+s.x-1,cy+s.y-1,3,3);}
  if(S.flash>0){const gr=g.createRadialGradient(cx,cy,0,cx,cy,70);gr.addColorStop(0,`rgba(180,220,255,${S.flash*2})`);gr.addColorStop(1,'rgba(180,220,255,0)');g.fillStyle=gr;g.fillRect(cx-70,cy-70,140,140);}
 }
-function person(x,y,face,walk,air){
- g.save();g.translate(x,y);g.scale(1.55,1.55);g.scale(face,1);
+function person(x,y,face,walk,air,lie){
+ g.save();g.translate(x,y);if(lie){g.rotate(-Math.PI/2*face);g.translate(0,-10);}g.scale(1.55,1.55);g.scale(face,1);
  const sw=air?0:Math.sin(walk)*5;
  // ноги
  for(const s of [-1,1]){const o=s*sw;g.fillStyle='#0b0b0d';g.fillRect(-3+o,-18,6,18);g.fillStyle='#e8e8e8';g.fillRect(-3+o,-18,1.3,18);g.fillStyle='#050505';g.fillRect(-4+o,-3,9,3);}
@@ -172,19 +190,24 @@ function frame(){
   const sh=Math.sin(S.t*7)*3+Math.sin(S.t*13)*1.5,sv=Math.cos(S.t*6)*3;
   g.translate(W/2+sh,H/2+sv);g.scale(z,z);g.translate(-fx,-fy);focus=[fx,fy];
  }
- scenery(cam);platform(cam);masts(cam);
+ scenery(cam);
+ for(const q of S.pig){const x=q.x-cam,y=q.y;g.fillStyle='#8a8f98';g.fillRect(x,y,10,4);g.fillRect(x+2,y-3-Math.sin(S.t*20)*3,6,2);g.fillRect(x-4,y-2,4,2);}
+ platform(cam);masts(cam);
  train();
  // игрок
  let px,py;
  if(S.st==='ride'||S.st==='climb'){px=(S.st==='ride')?S.trainX-cam+S.rel:S.px-cam;py=S.y;} else {px=S.px-cam;py=S.y;}
- if(S.st!=='dead'||true)person(px,py,S.face,S.walk,!S.grounded);
+ if(S.st!=='dead'||true)person(px,py,S.face,S.walk,!S.grounded,S.lie&&S.st==='ride');
  // искры у контакта
  if(S.st==='ride'||S.sparks.length){for(const r of panRels()){sparkDraw(S.trainX-cam+r,ROOF-S.panH-6);}}
  g.restore();
+ if(S.st==='ride'){g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=1.5;for(const l of S.lines){g.beginPath();g.moveTo(l.x,l.y);g.lineTo(l.x+l.l,l.y);g.stroke();}}
+ if(S.tunnel>0){const a=S.tunnel>2.9?(3.2-S.tunnel)/.3:S.tunnel<.4?S.tunnel/.4:1;g.fillStyle='rgba(0,0,0,'+(.82*a)+')';g.fillRect(0,0,W,H);g.fillStyle='rgba(255,220,140,'+(.5*a)+')';for(let i=0;i<5;i++){const x=((S.t*600+i*220)%(W+200))*-1+W;g.fillRect(x,60,40,5);}}
+ if(S.warn&&S.st==='ride'){g.fillStyle='rgba(255,60,60,'+(.5+.5*Math.sin(S.t*14))+')';g.font='bold 26px Segoe UI';g.fillText('ТОННЕЛЬ! Ляг на крышу — держи S',W/2-210,120);}
  if(S.phone&&S.st==='ride')phoneUI(); else {hud();}
  if(S.st==='stopped'){const i=nearGap();if(i>=0)prompt(S.trainX-cam+gapRel(i),GY-150,'Зацепиться?  [ E ]');else{g.fillStyle='#9fb6d0';g.font='14px Segoe UI';g.fillText('Подойди к переходу между вагонами',W/2-130,70);}}
  if(S.st==='ride'){for(const r of panRels()){if(Math.abs(S.rel-r)<70&&!S.phone)prompt(S.trainX-cam+r,ROOF-S.panH-40,S.pan?'Опустить пантограф [ E ]':'Поднять пантограф [ E ]');}
-  if(!S.phone){g.fillStyle='#9fb6d0';g.font='13px Segoe UI';g.fillText('Прыжок — пробел (через зазоры между вагонами). F — снимать на телефон. Каждый раз, когда качаешь пантограф, риск растёт.',14,H-26);}}
+  if(!S.phone){g.fillStyle='#9fb6d0';g.font='13px Segoe UI';g.fillText('Прыжок — пробел (через зазоры). S — лечь (тоннели). F — телефон. Каждый раз, когда качаешь пантограф, риск растёт.',14,H-26);}}
  if(S.st==='wait'||S.st==='arrive'){g.fillStyle='#9fb6d0';g.font='14px Segoe UI';g.fillText(S.st==='wait'?'Ждёшь поезд на платформе...':'Поезд подходит...',W/2-90,70);}
  if(S.st==='dead'){g.fillStyle='rgba(0,0,0,.72)';g.fillRect(0,0,W,H);g.fillStyle='#fff';g.font='bold 34px Segoe UI';g.fillText('Ты проиграл',W/2-110,H/2-20);g.font='18px Segoe UI';g.fillStyle='#ff8a8a';g.fillText(S.msg,W/2-170,H/2+16);g.fillStyle='#9fb6d0';g.fillText('R — начать заново',W/2-80,H/2+52);}
 }

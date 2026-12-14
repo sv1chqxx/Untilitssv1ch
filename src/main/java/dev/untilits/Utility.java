@@ -22,6 +22,8 @@ public final class Utility {
     private static final List<Object[]> EVENTS = new ArrayList<>();   // {Cfg.WP, expiryMs}
     private static final Pattern COORD = Pattern.compile("(-?\\d{1,6})\\D{1,4}(-?\\d{1,3})\\D{1,4}(-?\\d{1,6})");
     private static OtherClientPlayerEntity fake;
+    private static final java.util.Set<Integer> HIDDEN = new java.util.HashSet<>();
+    public static boolean hidden(int id) { return HIDDEN.contains(id); }
 
     private Utility() { }
 
@@ -75,6 +77,15 @@ public final class Utility {
             else if (shiftByUs) { mc.options.sneakKey.setPressed(false); shiftByUs = false; }
         }
         fakeTick(mc);
+        // игроки за стеной: считаем раз в тик, а не в каждом кадре
+        HIDDEN.clear();
+        if (Cfg.D.espHidden && mc.world != null && mc.player != null) {
+            double r2 = (double) Cfg.D.espRange * Cfg.D.espRange;
+            for (net.minecraft.entity.player.PlayerEntity pl : mc.world.getPlayers()) {
+                if (pl == mc.player || pl == fake || pl.squaredDistanceTo(mc.player) > r2) continue;
+                if (!mc.player.canSee(pl)) HIDDEN.add(pl.getId());
+            }
+        }
     }
 
     private static void fakeTick(MinecraftClient mc) {

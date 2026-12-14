@@ -65,7 +65,7 @@ public final class HudExtra {
     }
 
     /** Отрезок с обрезкой по экрану (Лян-Барски), чтобы длинные рёбра вблизи не пропадали. */
-    private static void line(DrawContext c, float x0, float y0, float x1, float y1, int col) {
+    static void line(DrawContext c, float x0, float y0, float x1, float y1, int col) {
         float w = c.getScaledWindowWidth() + 40f, h = c.getScaledWindowHeight() + 40f;
         float dx = x1 - x0, dy = y1 - y0, t0 = 0f, t1 = 1f;
         float[] p = {-dx, dx, -dy, dy}, q = {x0 + 20f, w - 20f - x0 + 20f - 20f, y0 + 20f, h - 20f - y0 + 20f - 20f};

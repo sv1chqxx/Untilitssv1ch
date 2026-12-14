@@ -93,6 +93,8 @@ public final class Features {
         reg("skyOn", "Custom Sky", () -> Cfg.D.skyOn, v -> Cfg.D.skyOn = v);
         reg("vmOn", "View Model", () -> Cfg.D.vmOn, v -> Cfg.D.vmOn = v);
         reg("itemResize", "Item Resize", () -> Cfg.D.itemResize, v -> Cfg.D.itemResize = v);
+        reg("autoMace", "Auto Mace", () -> Cfg.D.autoMace, v -> Cfg.D.autoMace = v);
+        reg("espHidden", "Игроки за стеной (полный силуэт)", () -> Cfg.D.espHidden, v -> Cfg.D.espHidden = v);
         reg("shiftOn", "Shift после удара", () -> Cfg.D.shiftOn, v -> Cfg.D.shiftOn = v);
         reg("awOn", "Auto-Way Event", () -> Cfg.D.awOn, v -> Cfg.D.awOn = v);
         reg("fakeOn", "Fake Player (только у меня)", () -> Cfg.D.fakeOn, v -> Cfg.D.fakeOn = v);

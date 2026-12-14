@@ -22,6 +22,8 @@ public final class Aim {
     private static LivingEntity target;
     private static float lastYaw, lastPitch;
     private static boolean haveLast;
+    private static long aimNs = System.nanoTime();
+    private static float aimHold, smY, smP;
     private static int kaLastAttackTick = Integer.MIN_VALUE / 2;
     private static final NeuroAura NEURO = new NeuroAura();
 
@@ -50,6 +52,7 @@ public final class Aim {
                         .min(Comparator.comparingDouble(e -> fovTo(mc, e.getBoundingBox().getCenter()))).orElse(null);
             }
         } else target = null;
+        if (d.autoMace && !d.kaOn) autoMace(mc);
         if (d.kaOn) killaura(mc);
         else {
             kaTarget = null;
@@ -130,6 +133,31 @@ public final class Aim {
         kaLastAttackTick = mc.player.age;
     }
 
+    private static int maceLast;
+
+    /** Auto Mace: в падении (например, после wind charge) наводится на ближайшую цель в N блоках и бьёт булавой. */
+    private static void autoMace(MinecraftClient mc) {
+        var pl = mc.player;
+        if (mc.currentScreen != null || Freecam.active || pl.isOnGround() || pl.fallDistance < 1.5f) return;
+        if (!pl.getMainHandStack().isOf(net.minecraft.item.Items.MACE)) {
+            for (int i = 0; i < 9; i++) if (pl.getInventory().getStack(i).isOf(net.minecraft.item.Items.MACE)) { pl.getInventory().setSelectedSlot(i); break; }
+            if (!pl.getMainHandStack().isOf(net.minecraft.item.Items.MACE)) return;
+        }
+        double range = Cfg.D.maceDist, rsq = range * range;
+        LivingEntity t = mc.world.getEntitiesByClass(LivingEntity.class, pl.getBoundingBox().expand(range + 1),
+                        e -> e != pl && e.isAlive() && !(e instanceof net.minecraft.entity.decoration.ArmorStandEntity) && pl.canSee(e)
+                                && boxDistSq(pl.getEyePos(), e.getBoundingBox()) <= rsq && !Friends.is(e.getName().getString()))
+                .stream().min(Comparator.comparingDouble(e -> boxDistSq(pl.getEyePos(), e.getBoundingBox()))).orElse(null);
+        if (t == null) return;
+        float[] ang = angles(pl.getEyePos(), t.getBoundingBox().getCenter());
+        pl.setYaw(ang[0]);
+        pl.setPitch(MathHelper.clamp(ang[1], -90f, 90f));
+        if (pl.age - maceLast < 8 || pl.getAttackCooldownProgress(0.5f) < 0.9f) return;
+        mc.interactionManager.attackEntity(pl, t);
+        pl.swingHand(Hand.MAIN_HAND);
+        maceLast = pl.age;
+    }
+
     private static boolean canCriticalHit(MinecraftClient mc) {
         return !mc.player.isOnGround() && mc.player.fallDistance > 0.0f
                 && !mc.player.isClimbing() && !mc.player.isTouchingWater() && !mc.player.hasVehicle();
@@ -194,26 +222,32 @@ public final class Aim {
         if (mc.player == null) { haveLast = false; return; }
         Cfg.Data d = Cfg.D;
         float yaw = mc.player.getYaw(), pitch = mc.player.getPitch();
-        if (d.aimOn && !d.kaOn && target != null && haveLast && mc.currentScreen == null && !Freecam.active) {
+        long nn = System.nanoTime();
+        float dtf = Math.min(0.05f, (nn - aimNs) / 1e9f);
+        aimNs = nn;
+        boolean moving = haveLast && (Math.abs(MathHelper.wrapDegrees(yaw - lastYaw)) > 0.02f || Math.abs(pitch - lastPitch) > 0.02f);
+        aimHold = moving ? 0.35f : Math.max(0f, aimHold - dtf);
+        float outY = 0f, outP = 0f;
+        if (d.aimOn && !d.kaOn && target != null && haveLast && mc.currentScreen == null && !Freecam.active && aimHold > 0f) {
             float dy = MathHelper.wrapDegrees(yaw - lastYaw), dp = pitch - lastPitch;
-            if (Math.abs(dy) > 0.02f || Math.abs(dp) > 0.02f) {
-                float[] a = angles(mc.player.getEyePos(), aimPoint(mc, target));
-                float yd = MathHelper.wrapDegrees(a[0] - yaw), pd = a[1] - pitch;
-                if (Math.hypot(yd, pd) <= d.aimFov) {
-                    float k = d.aimStrength / 100f;
-                    // усиление движения мыши в сторону цели + лёгкое подтягивание к точке; без движения мыши ничего не происходит
-                    float ey = (dy * yd > 0) ? dy * (0.8f + 1.6f * k) : -dy * 0.35f * k;
-                    if (dy * yd > 0) ey = Math.signum(yd) * Math.min(Math.abs(ey), Math.abs(yd));
-                    ey += yd * 0.24f * Math.min(k, 1.5f);
-                    mc.player.setYaw(yaw + ey);
-                    if (d.aimVert) {
-                        float ep = (dp * pd > 0) ? dp * (0.6f + 1.2f * k) : -dp * 0.2f * k;
-                        if (dp * pd > 0) ep = Math.signum(pd) * Math.min(Math.abs(ep), Math.abs(pd));
-                        ep += pd * 0.18f * Math.min(k, 1.5f);
-                        mc.player.setPitch(MathHelper.clamp(pitch + ep, -90f, 90f));
-                    }
-                }
+            float[] a = angles(mc.player.getEyePos(), aimPoint(mc, target));
+            float yd = MathHelper.wrapDegrees(a[0] - yaw), pd = a[1] - pitch;
+            if (Math.hypot(yd, pd) <= d.aimFov) {
+                float k = d.aimStrength / 100f;
+                float w = moving ? 1f : aimHold / 0.35f;
+                float gain = Math.min(0.5f + 0.9f * k, 2.2f);
+                // плавный поток: усиление мыши в сторону цели + экспоненциальное подтягивание, зависящее от времени кадра
+                float pull = 1f - (float) Math.exp(-dtf * 5f * Math.min(k, 1.5f));
+                outY = (dy * yd > 0 ? Math.signum(yd) * Math.min(Math.abs(dy * gain), Math.abs(yd)) : 0f) + yd * pull * w;
+                if (d.aimVert) outP = (dp * pd > 0 ? Math.signum(pd) * Math.min(Math.abs(dp * gain), Math.abs(pd)) : 0f) + pd * pull * w * 0.8f;
             }
+        }
+        float sm = 1f - (float) Math.exp(-dtf * 28f);
+        smY += (outY - smY) * sm;
+        smP += (outP - smP) * sm;
+        if (Math.abs(smY) > 0.001f || Math.abs(smP) > 0.001f) {
+            mc.player.setYaw(yaw + smY);
+            mc.player.setPitch(MathHelper.clamp(pitch + smP, -90f, 90f));
         }
         lastYaw = mc.player.getYaw();
         lastPitch = mc.player.getPitch();

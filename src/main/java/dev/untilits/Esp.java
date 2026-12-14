@@ -42,6 +42,7 @@ public final class Esp {
 
     public static boolean shouldGlow(Entity e) {
         Cfg.Data d = Cfg.D;
+        if (d.espHidden && e instanceof AbstractClientPlayerEntity && Utility.hidden(e.getId())) return true;
         if (!d.espGlow) return false;
         int k = kind(e);
         if (k == 0) return false;

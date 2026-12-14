@@ -62,27 +62,19 @@ public final class Tracers {
         }
     }
 
-    /** 2D-рамка вокруг объёма сущности/блока. @return true, если нарисована. */
+    private static final int[][] EDGES = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+
+    /** Точный 3D-каркас хитбокса (12 рёбер с обрезкой по ближней плоскости). @return true, если хоть одно ребро нарисовано. */
     public static boolean box(DrawContext c, double x, double y, double z, double hw, double h, int col, int sw, int sh) {
-        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-        for (int i = 0; i < 8; i++) {
-            double px = x + ((i & 1) == 0 ? -hw : hw);
-            double py = y + ((i & 2) == 0 ? 0 : h);
-            double pz = z + ((i & 4) == 0 ? -hw : hw);
-            if (!Projector.project(px, py, pz, P)) return false;
-            minX = Math.min(minX, P[0]); maxX = Math.max(maxX, P[0]);
-            minY = Math.min(minY, P[1]); maxY = Math.max(maxY, P[1]);
+        double[][] v = new double[8][];
+        for (int i = 0; i < 8; i++) v[i] = new double[]{x + ((i & 1) == 0 ? -hw : hw), y + ((i & 2) == 0 ? 0 : h), z + ((i & 4) == 0 ? -hw : hw)};
+        float[] o = new float[4];
+        boolean any = false;
+        for (int[] e : EDGES) {
+            double[] a = v[e[0]], b = v[e[1]];
+            if (Projector.projectSegment(a[0], a[1], a[2], b[0], b[1], b[2], o)) { HudExtra.line(c, o[0], o[1], o[2], o[3], col); any = true; }
         }
-        if (maxX < 0 || maxY < 0 || minX > sw || minY > sh) return false;
-        if (maxX - minX > sw * 3 || maxY - minY > sh * 3) return false;
-        int x0 = Math.round(minX), y0 = Math.round(minY), x1 = Math.round(maxX), y1 = Math.round(maxY);
-        if (x1 - x0 < 2) x1 = x0 + 2;
-        if (y1 - y0 < 2) y1 = y0 + 2;
-        c.fill(x0, y0, x1, y0 + 1, col);
-        c.fill(x0, y1 - 1, x1, y1, col);
-        c.fill(x0, y0 + 1, x0 + 1, y1 - 1, col);
-        c.fill(x1 - 1, y0 + 1, x1, y1 - 1, col);
-        return true;
+        return any;
     }
 
     /** Линия одной повёрнутой заливкой (вместо сотен пикселей). Начало чуть отодвинуто от центра прицела. */

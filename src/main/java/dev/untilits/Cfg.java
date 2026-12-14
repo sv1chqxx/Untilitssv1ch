@@ -132,6 +132,8 @@ public final class Cfg {
         public boolean skipShield = true, kaOn, kaNeuro = true, kaPlayers = true, kaHostile = true, kaAnimals, kaWalls, kaRotate = true, kaCritOnly;
         public int kaMode, kaRange = 3, kaFov = 360, kaPrio, kaSpeed = 3;
         public boolean fullbright, bpsHud, clockHud, distHud, comboHud;
+        public boolean autoMace, espHidden;
+        public int maceDist = 3;
         public boolean shiftOn, awOn, awSkipPortable = true, fakeOn, partOn, pAtk = true, pTotem = true, pThrow, pMove, pIdle, pRot = true, pGlow = true, tPhys = true, t3d = true;
         public int shiftDelay = 40, shiftHold = 120, awMinutes = 10, vmPose, pType, pColorMode, pHue = 200, pSpeed = 100, pSize = 100, pCntAtk = 8, pCntThrow = 6, pCntIdle = 2, pIdleR = 3, pYf = 60, tCol, tHue = 120, tCnt = 40, tSize = 100, tSpeed = 100, tLife = 100;
         public boolean hungerBar = true, crossOn, toggleSprint, reachHud;
@@ -199,6 +201,7 @@ public final class Cfg {
         D.aimFov = clamp(D.aimFov, 10, 180);
         D.aimStrength = clamp(D.aimStrength, 10, 200);
         D.trigDist = clamp(D.trigDist, 1, 6);
+        D.maceDist = clamp(D.maceDist, 2, 4);
         D.shiftDelay = clamp(D.shiftDelay, 0, 500); D.shiftHold = clamp(D.shiftHold, 20, 600); D.awMinutes = clamp(D.awMinutes, 1, 120);
         D.vmPose = clamp(D.vmPose, 0, 6); D.pType = clamp(D.pType, 0, 6); D.pColorMode = clamp(D.pColorMode, 0, 1); D.pHue = clamp(D.pHue, 0, 360);
         D.pSpeed = clamp(D.pSpeed, 20, 300); D.pSize = clamp(D.pSize, 30, 300); D.pCntAtk = clamp(D.pCntAtk, 1, 40); D.pCntThrow = clamp(D.pCntThrow, 1, 40);
